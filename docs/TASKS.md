@@ -9,7 +9,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 |---|---|---|---|
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
 | M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live key) | [M1](audit/M1.md) |
-| M2 Extraction | `m2-extraction` | 0/14 | [M2](audit/M2.md) |
+| M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 0/13 | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
@@ -62,20 +62,20 @@ Goal: extractor ≥95% label accuracy on the mixed fixture set, all signals capt
 
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M2-01 | `messaging.ts` typed contracts (scan, fill, progress, errors) | CLAUDE.md | | todo | |
-| M2-02 | On-demand injection via `activeTab` + `scripting` into all frames; background aggregates by `frameId` | §6.1, §14 | D-008 | todo | |
-| M2-03 | DOM walker: open shadow roots, candidate selectors, visibility filter (file inputs exempt) | §6.1 | F3 | todo | |
-| M2-04 | Grouping: radios by name/radiogroup, checkbox groups | §6.1 | | todo | |
-| M2-05 | Label resolver (8-step chain) + normalization + required detection | §6.2 | | todo | |
-| M2-06 | Signal collection: name, id, placeholder, autocomplete, allow-listed aria, section heading, helper text (all truncated) | §6.2.1 | F4 | todo | |
-| M2-07 | Option extraction (select, radio, checkbox group); lazy options for comboboxes | §6.3 | | todo | |
-| M2-08 | Signature hashing (include `autocomplete` + `name` per D-014) | §5.3 | | todo | |
-| M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | todo | |
-| M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | todo | |
-| M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | todo | |
-| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | blocked | |
-| M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | todo | |
-| M2-14 | Flag closed shadow roots and uninjectable cross-origin iframes as "manual" | §18 | | todo | |
+| M2-01 | `messaging.ts` typed contracts (scan, fill, progress, errors) | CLAUDE.md | | done | `src/messaging.ts`: zod-typed scan request/response, frame request/response; responses validated by the receiver (`scan-background.test.ts`, `ScanTab`) |
+| M2-02 | On-demand injection via `activeTab` + `scripting` into all frames; background aggregates by `frameId` | §6.1, §14 | D-008 | done | `entrypoints/content.ts` (runtime-registered, idempotent), `src/scan-background.ts`; built manifest has no `content_scripts` and no extra hosts (`tests/guards/manifest.test.ts`); real-extension E2E: iframe-embed scanned across 3 frames (cross-origin + srcdoc) with unique ids; re-scan idempotent. **activeTab behavior for cross-origin frames is unverified** (E2E build uses `<all_urls>`, see audit) |
+| M2-03 | DOM walker: open shadow roots, candidate selectors, visibility filter (file inputs exempt) | §6.1 | F3 | done | `extract/walker.ts`, `visibility.ts`; `scan.test.ts` (visibility, shadow, popups, button triggers); fixtures `visibility-traps`, `shadow-dom`, `react-widgets`, `workday-style` |
+| M2-04 | Grouping: radios by name/radiogroup, checkbox groups | §6.1 | | done | `extract/build.ts` grouping; tests: same-name radios, checkboxes, fieldset heuristic, separate forms; fixtures `plain-html`, `lever-style` |
+| M2-05 | Label resolver (8-step chain) + normalization + required detection | §6.2 | | done | `extract/label.ts` 8-step chain + `text.ts` normalization; `scan.test.ts` per step; `weak-labels` fixture |
+| M2-06 | Signal collection: name, id, placeholder, autocomplete, allow-listed aria, section heading, helper text (all truncated) | §6.2.1 | F4 | done | name, id, placeholder→hint, autocomplete, allow-listed aria, section (heading/legend), helper; `scan.test.ts` signals; no free-form attributes or HTML (tests) |
+| M2-07 | Option extraction (select, radio, checkbox group); lazy options for comboboxes | §6.3 | | done | select/datalist/ARIA listbox/radio/checkbox options; lazy combobox options left undefined; placeholder options skipped |
+| M2-08 | Signature hashing (include `autocomplete` + `name` per D-014) | §5.3 | | done | `extract/signature.ts` (D-014): stable across option order/case/punctuation/digits in names; `text.test.ts` |
+| M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | done | `extract/registry.ts`: WeakRef map with group members; ids `f<frameId>_<n>`; scan is read-only (test) |
+| M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | done | `jd/scrape.ts`: JSON-LD JobPosting → JD heading → largest block; ~6k cap; company/role from og/JSON-LD/title with heading tie-break; `scrape.test.ts`; fixtures assert title/company/description |
+| M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | done | `ScanTab.tsx`: Scan/Re-scan, job summary, counts, warnings, field list; works without a server. E2E check of the rendered tab |
+| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | doing | 10 **synthetic** fixtures + `expected.json` (71 fields) in `tests/fixtures/` stand in until B-03. Real saved pages still to be supplied (LinkedIn/Naukri into gitignored `tests/fixtures/private/`); scrub script not written yet |
+| M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | done | `pnpm test:e2e`: real Chromium, real extractor in every frame: **71/71 labels (100%), 71/71 full fields, 0 extras** over 10 synthetic fixtures; scorer unit-tested (`tests/lib/score.test.ts`). Gate is on synthetic data, see audit |
+| M2-14 | Read closed shadow roots where possible; flag unreadable shadow hosts and unreachable frames as "manual" | §18 | | done | Closed shadow roots read via `chrome.dom.openOrClosedShadowRoot` in the extension and flagged (count + warning) when unreadable; unreachable frames and no-permission cases produce warnings/errors (`aggregate`, `classifyInjectionError` tests; E2E `closed-shadow`) |
 
 ## M3 — Mapping + fill (MVP)
 Goal: ≥90% correct fill on mixed set with generic engine only; no Submit click possible; values survive blur.
