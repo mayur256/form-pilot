@@ -1,0 +1,79 @@
+{
+  "personal": {
+    "fullName": "Jane Q. Example",
+    "firstName": "Jane",
+    "lastName": "Example",
+    "email": "jane.example@example.com",
+    "phone": "+1 555 010 0199",
+    "city": "Springfield",
+    "state": "IL",
+    "country": "United States",
+    "postalCode": "00000",
+    "linkedinUrl": "https://www.linkedin.com/in/jane-example-fake",
+    "portfolioUrl": "https://example.com/jane",
+    "githubUrl": "https://github.com/jane-example-fake"
+  },
+  "summary": "Fictional software engineer used only for tests.",
+  "experience": [
+    {
+      "company": "Acme Fake Corp",
+      "title": "Senior Software Engineer",
+      "location": "Springfield, IL",
+      "startDate": "2021-03",
+      "endDate": "present",
+      "highlights": [
+        "Built an internal tool used by 3 teams.",
+        "Mentored two junior engineers."
+      ]
+    },
+    {
+      "company": "Globex Test Ltd",
+      "title": "Software Engineer",
+      "startDate": "2018-06",
+      "endDate": "2021-02",
+      "highlights": [
+        "Maintained a billing service."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "Example State University",
+      "degree": "B.Sc.",
+      "field": "Computer Science",
+      "startDate": "2014-08",
+      "endDate": "2018-05",
+      "grade": "3.6/4.0"
+    }
+  ],
+  "skills": [
+    {
+      "name": "TypeScript",
+      "years": 6
+    },
+    {
+      "name": "PostgreSQL",
+      "years": 5
+    },
+    {
+      "name": "React"
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Fake Cloud Practitioner",
+      "issuer": "Example Certs",
+      "date": "2022-09"
+    }
+  ],
+  "languages": [
+    {
+      "name": "English",
+      "proficiency": "Native"
+    },
+    {
+      "name": "Spanish",
+      "proficiency": "Basic"
+    }
+  ]
+}
