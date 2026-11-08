@@ -1,0 +1,10 @@
+<!doctype html>
+<html><head><title>Closed shadow root form</title>
+<script>
+customElements.define("secure-box", class extends HTMLElement {
+  connectedCallback() {
+    this.attachShadow({ mode: "closed" }).innerHTML = `<label for="s">Security question answer</label><input id="s" name="secq" type="text">`;
+  }
+});
+</script></head>
+<body><label for="nm">Full name</label><input id="nm" name="name"><secure-box></secure-box></body></html>

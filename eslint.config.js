@@ -5,10 +5,12 @@ export default tseslint.config(
   {
     ignores: [
       "**/node_modules/**",
-      "**/.output/**",
+      "**/.output*/**",
       "**/.wxt/**",
       "**/dist/**",
       "**/data/**",
+      "**/test-results/**",
+      "**/playwright-report/**",
       "tests/fixtures/**",
     ],
   },

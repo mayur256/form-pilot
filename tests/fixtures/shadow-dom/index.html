@@ -1,0 +1,33 @@
+<!doctype html>
+<html><head><title>Shadow DOM careers form</title>
+<script>
+class UiField extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: "open" });
+    const type = this.getAttribute("type") || "text";
+    const req = this.hasAttribute("required") ? "required" : "";
+    r.innerHTML = `<div class="f"><label for="i">${this.getAttribute("label")}</label><input id="i" name="${this.getAttribute("name")}" type="${type}" ${req}></div>`;
+  }
+}
+class UiSelect extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: "open" });
+    const opts = this.getAttribute("options").split(",").map((o) => `<option>${o}</option>`).join("");
+    r.innerHTML = `<label>${this.getAttribute("label")}<select name="${this.getAttribute("name")}"><option value="">Select…</option>${opts}</select></label>`;
+  }
+}
+class ApplyForm extends HTMLElement {
+  connectedCallback() {
+    const r = this.attachShadow({ mode: "open" });
+    r.innerHTML = `<h2>Contact</h2><ui-field label="Email address" name="email" type="email" required></ui-field><ui-field label="City" name="city"></ui-field><ui-select label="Work mode" name="mode" options="Remote,Hybrid,Onsite"></ui-select>`;
+  }
+}
+customElements.define("ui-field", UiField);
+customElements.define("ui-select", UiSelect);
+customElements.define("apply-form", ApplyForm);
+</script></head>
+<body><h1>Join us</h1>
+<label for="first">First name</label><input id="first" name="first">
+<apply-form></apply-form>
+<label for="notes">Notes</label><textarea id="notes" name="notes"></textarea>
+</body></html>

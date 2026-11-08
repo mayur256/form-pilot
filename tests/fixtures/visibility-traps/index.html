@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><title>Multi-step application</title>
+<style>.chip input{position:absolute;opacity:0;width:0;height:0}.chip span{border:1px solid #888;padding:4px 8px}</style></head><body>
+<form>
+  <div id="step1"><label>Name <input name="name"></label></div>
+  <div id="step2" style="display:none"><label>Salary <input name="salary"></label></div>
+  <div class="modal-backdrop" aria-hidden="true"><label>Hidden by modal <input name="m"></label></div>
+  <fieldset><legend>Employment type</legend>
+    <label class="chip"><input type="radio" name="et" value="ft"><span>Full-time</span></label>
+    <label class="chip"><input type="radio" name="et" value="ct"><span>Contract</span></label></fieldset>
+  <input name="pw" type="password" aria-label="Create a password">
+  <input aria-label="Locked" disabled>
+  <input aria-label="Invisible" style="visibility:hidden">
+  <input aria-label="Zero size" style="width:0;height:0;border:0;padding:0">
+  <input type="file" aria-label="Portfolio PDF" style="display:none">
+  <button type="submit">Apply</button>
+</form></body></html>

@@ -1,0 +1,19 @@
+{
+  "description": "Classic server-rendered form: label[for], wrapping labels, fieldset legends, groups, file upload, honeypot",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "First name", "type": "text", "required": true, "autocomplete": "given-name", "name": "first_name", "section": "Personal information" },
+    { "label": "Last name", "type": "text", "required": true, "autocomplete": "family-name" },
+    { "label": "Email", "type": "email", "required": true, "autocomplete": "email" },
+    { "label": "Phone", "type": "tel", "required": false, "helper": "Include country code" },
+    { "label": "LinkedIn URL", "type": "url", "hint": "https://linkedin.com/in/yourname" },
+    { "label": "Country", "type": "select", "required": true, "options": ["India", "United States", "Canada"], "section": "Details" },
+    { "label": "Are you legally authorized to work in this country?", "type": "radio", "required": true, "options": ["Yes", "No"], "section": "Details" },
+    { "label": "Which of these languages do you use?", "type": "checkbox_group", "required": false, "options": ["Python", "Go", "TypeScript"] },
+    { "label": "Cover letter", "type": "textarea", "maxLength": 2000 },
+    { "label": "Resume/CV", "type": "file", "required": true },
+    { "label": "I agree to the privacy policy", "type": "checkbox", "required": true }
+  ],
+  "absent": ["Leave empty"],
+  "job": { "company": "Plainco", "title": "Apply: Software Engineer" }
+}

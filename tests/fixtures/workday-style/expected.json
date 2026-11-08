@@ -1,0 +1,14 @@
+{
+  "description": "Workday-style: dropdown triggers are <button aria-haspopup=listbox>, required marker is <abbr>*</abbr>, no <form> element",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "Country", "type": "combobox", "required": true, "section": "My Information" },
+    { "label": "Given Name(s)", "type": "text", "required": true, "autocomplete": "given-name" },
+    { "label": "Family Name", "type": "text", "required": true },
+    { "label": "Phone Device Type", "type": "combobox", "required": true, "currentValue": "Mobile" },
+    { "label": "Phone Number", "type": "tel", "required": true, "autocomplete": "tel-national" },
+    { "label": "Have you previously worked for Globex?", "type": "radio", "options": ["Yes", "No"] },
+    { "label": "I have read and consent to the terms and conditions.", "type": "checkbox", "required": true }
+  ],
+  "absent": ["Save and Continue"]
+}

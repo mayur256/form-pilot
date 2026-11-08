@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><title>Software Engineer at Plainco - Apply</title></head><body>
+<h1>Apply: Software Engineer</h1>
+<form action="/apply" method="post">
+  <fieldset><legend>Personal information</legend>
+    <p><label for="fn">First name <span class="req">*</span></label><input id="fn" name="first_name" type="text" required autocomplete="given-name"></p>
+    <p><label for="ln">Last name (required)</label><input id="ln" name="last_name" required autocomplete="family-name"></p>
+    <p><label>Email <input type="email" name="email" required autocomplete="email"></label></p>
+    <p><label for="ph">Phone</label><input id="ph" name="phone" type="tel" autocomplete="tel" aria-describedby="ph-help"><span id="ph-help">Include country code</span></p>
+    <p><label for="li">LinkedIn URL</label><input id="li" name="linkedin" type="url" placeholder="https://linkedin.com/in/yourname"></p>
+  </fieldset>
+  <fieldset><legend>Details</legend>
+    <p><label for="country">Country *</label><select id="country" name="country" required><option value="">-- Select --</option><option>India</option><option>United States</option><option>Canada</option></select></p>
+    <fieldset><legend>Are you legally authorized to work in this country? *</legend>
+      <label><input type="radio" name="auth" value="yes" required> Yes</label> <label><input type="radio" name="auth" value="no"> No</label></fieldset>
+    <fieldset><legend>Which of these languages do you use?</legend>
+      <label><input type="checkbox" name="lang" value="py"> Python</label>
+      <label><input type="checkbox" name="lang" value="go"> Go</label>
+      <label><input type="checkbox" name="lang" value="ts"> TypeScript</label></fieldset>
+    <p><label for="cl">Cover letter</label><textarea id="cl" name="cover" maxlength="2000"></textarea></p>
+    <p><label for="cv">Resume/CV *</label><input id="cv" type="file" name="resume" required></p>
+    <p><label><input type="checkbox" name="privacy" required> I agree to the privacy policy</label></p>
+  </fieldset>
+  <input type="hidden" name="csrf" value="x">
+  <input type="text" name="website" style="display:none" aria-label="Leave empty">
+  <button type="submit">Submit application</button>
+</form></body></html>

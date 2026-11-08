@@ -1,5 +1,10 @@
 {
   "extends": "./tsconfig.base.json",
-  "compilerOptions": { "types": ["node"] },
-  "include": ["tests", "scripts", "vitest.config.ts", "eslint.config.js"]
+  "compilerOptions": {
+    "types": ["node", "chrome"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "paths": { "@job-autofill/shared": ["./packages/shared/src/index.ts"] }
+  },
+  "include": ["tests", "scripts", "vitest.config.ts", "playwright.config.ts", "eslint.config.js"],
+  "exclude": ["tests/fixtures"]
 }

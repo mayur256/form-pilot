@@ -1,0 +1,16 @@
+{
+  "description": "Labels missing or weak: placeholder-only, aria-label, title, table layout, bare text before a <br>, name-only, autocomplete-only, generated id. Every field must still be extracted with all signals",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "Your full name", "type": "text", "hint": "Your full name" },
+    { "label": "Contact email", "type": "email" },
+    { "label": "x1", "type": "text", "autocomplete": "given-name", "name": "x1" },
+    { "label": "Postal / ZIP code", "type": "text" },
+    { "label": "Current employer", "type": "text" },
+    { "label": "Job title", "type": "text" },
+    { "label": "Expected salary (annual)", "type": "text" },
+    { "label": "country code", "type": "select", "options": ["US", "IN"] },
+    { "label": "", "type": "text", "htmlId": "3f2a9c1e-77b0-4d11-9a31-0c2b5d1e8f40" },
+    { "label": "Notice period", "type": "text" }
+  ]
+}

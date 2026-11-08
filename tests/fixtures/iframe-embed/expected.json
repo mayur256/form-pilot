@@ -1,0 +1,12 @@
+{
+  "description": "Careers page with a cross-origin embedded application iframe (served from a second origin) and a same-origin srcdoc iframe; JD + JSON-LD live in the top frame",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "First Name", "type": "text", "frame": 1, "required": true, "autocomplete": "given-name" },
+    { "label": "Last Name", "type": "text", "frame": 1, "required": true },
+    { "label": "Email", "type": "email", "frame": 1, "required": true },
+    { "label": "What is your notice period?", "type": "select", "frame": 1, "options": ["Immediate", "30 days", "60 days"] },
+    { "label": "Newsletter email", "type": "email", "frame": 2 }
+  ],
+  "job": { "title": "Backend Engineer", "company": "Umbrella Corp", "descriptionIncludes": "Build resilient services" }
+}

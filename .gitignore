@@ -161,3 +161,8 @@ data/
 
 # Owner-local assets (resume PDF etc.). Never commit.
 assets/
+
+# E2E extension build (adds <all_urls> for Playwright only)
+.output-e2e/
+test-results/
+playwright-report/
