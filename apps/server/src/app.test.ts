@@ -2,16 +2,17 @@ import { mkdtempSync, readFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { buildApp, isAllowedOrigin } from "./app";
+import { isAllowedOrigin } from "./app";
 import { HOST, loadConfig } from "./config";
+import { makeApp } from "./test-helpers";
 import { loadOrCreateToken, tokensMatch } from "./token";
 
 const TOKEN = "test-token";
 const host = "127.0.0.1:4317";
-let app: Awaited<ReturnType<typeof buildApp>>;
+let app: Awaited<ReturnType<typeof makeApp>>["app"];
 
 beforeAll(async () => {
-  app = await buildApp({ config: loadConfig({}), token: TOKEN, logger: false });
+  app = (await makeApp()).app;
 });
 afterAll(() => app.close());
 
