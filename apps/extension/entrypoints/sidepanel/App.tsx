@@ -5,10 +5,11 @@ import { checkHealth, type ServerStatus } from "../../src/server-status";
 import { loadPanelSettings, savePanelSettings, type PanelSettings } from "../../src/storage";
 import { AnswersTab } from "./AnswersTab";
 import { ProfileTab } from "./ProfileTab";
+import { ScanTab } from "./ScanTab";
 import { SettingsTab } from "./SettingsTab";
 
 const POLL_MS = 5000;
-const TABS = ["Profile", "Answers", "Settings"] as const;
+const TABS = ["Scan", "Profile", "Answers", "Settings"] as const;
 type Tab = (typeof TABS)[number];
 
 const STATUS_TEXT: Record<ServerStatus["state"], string> = {
@@ -29,7 +30,7 @@ export function App() {
   const [settings, setSettings] = useState<PanelSettings | undefined>();
   const [tokenDraft, setTokenDraft] = useState("");
   const [status, setStatus] = useState<ServerStatus | undefined>();
-  const [tab, setTab] = useState<Tab>("Profile");
+  const [tab, setTab] = useState<Tab>("Scan");
   const api = useMemo(
     () =>
       settings?.token
@@ -103,27 +104,29 @@ export function App() {
         </button>
       </section>
 
-      {api && status?.state === "ok" && (
-        <section className="space-y-3">
-          <div role="tablist" className="flex gap-1 border-b border-neutral-200">
-            {TABS.map((t) => (
-              <button
-                key={t}
-                role="tab"
-                aria-selected={tab === t}
-                type="button"
-                className={`px-3 py-1 ${tab === t ? "border-b-2 border-neutral-900 font-semibold" : "text-neutral-600"}`}
-                onClick={() => setTab(t)}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-          {tab === "Profile" && <ProfileTab api={api} />}
-          {tab === "Answers" && <AnswersTab api={api} />}
-          {tab === "Settings" && <SettingsTab api={api} />}
-        </section>
-      )}
+      <section className="space-y-3">
+        <div role="tablist" className="flex gap-1 border-b border-neutral-200">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              type="button"
+              className={`px-3 py-1 ${tab === t ? "border-b-2 border-neutral-900 font-semibold" : "text-neutral-600"}`}
+              onClick={() => setTab(t)}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+        {tab === "Scan" && <ScanTab />}
+        {tab !== "Scan" && !(api && status?.state === "ok") && (
+          <p className="text-neutral-600">Connect to the server above to use this tab.</p>
+        )}
+        {api && status?.state === "ok" && tab === "Profile" && <ProfileTab api={api} />}
+        {api && status?.state === "ok" && tab === "Answers" && <AnswersTab api={api} />}
+        {api && status?.state === "ok" && tab === "Settings" && <SettingsTab api={api} />}
+      </section>
     </main>
   );
 }
