@@ -25,7 +25,7 @@ export function classifyInjectionError(err: unknown): { code: ScanErrorCode; mes
     return {
       code: "no_permission",
       message:
-        "No access to this tab yet. Click the extension icon (or press Alt+Shift+F) while this tab is active, then scan again.",
+        "No access to this tab. Click the extension icon (or press Alt+Shift+F) while this tab is active, then scan again. Chrome never allows extensions on chrome:// pages or the Chrome Web Store.",
     };
   }
   if (

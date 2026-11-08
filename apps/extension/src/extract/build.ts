@@ -1,6 +1,12 @@
 import type { FieldRecord, FieldType } from "@job-autofill/shared";
 import { groupLabel, legendOf, optionLabel, resolveLabel } from "./label";
-import { ariaOptions, controlledListbox, datalistOptions, selectOptions } from "./options";
+import {
+  ariaOptions,
+  controlledListbox,
+  datalistOptions,
+  isPlaceholderOption,
+  selectOptions,
+} from "./options";
 import { fieldSignature } from "./signature";
 import { cleanLabel, collapse, truncate, MAX_SIGNAL_CHARS } from "./text";
 import type { VisibilityOptions } from "./visibility";
@@ -56,6 +62,8 @@ export function fieldTypeOf(el: Element): FieldType {
         return "text";
     }
   }
+  if (el.localName === "button" || el.getAttribute("aria-haspopup") === "listbox")
+    return "combobox";
   if (el.localName === "select")
     return (el as HTMLSelectElement).multiple ? "multiselect" : "select";
   if (el.localName === "textarea") return "textarea";
@@ -107,6 +115,8 @@ function currentValueOf(el: Element, type: FieldType, options?: string[]): strin
       .filter((t) => !options || options.includes(t))
       .join(", ");
   } else if (type === "file") v = "";
+  else if (el.localName === "button")
+    v = isPlaceholderOption(el.textContent ?? "", "") ? "" : (el.textContent ?? "");
   else if (isInput(el) || el.localName === "textarea") v = (el as HTMLInputElement).value;
   else v = el.textContent ?? "";
   v = collapse(v);
@@ -168,9 +178,10 @@ function autocompleteOf(el: Element): string | undefined {
   if (!v || v === "on" || v === "off" || v === "nope" || v === "false") return undefined;
   return v.split(/\s+/).pop(); // drop "section-x shipping" prefixes, keep the field token
 }
+/** Innermost fieldset legend that isn't the field's own label, else the nearest heading. */
 function sectionFor(c: Candidate, labelLegend: string): string | undefined {
-  const s = c.legend && c.legend !== labelLegend ? c.legend : c.heading;
-  return s || undefined;
+  const legend = [...c.legends].reverse().find((l) => l !== labelLegend);
+  return legend || c.heading || undefined;
 }
 
 function buildGroup(

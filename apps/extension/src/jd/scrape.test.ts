@@ -23,6 +23,18 @@ describe("splitTitle", () => {
 });
 
 describe("scrapeJob", () => {
+  it("uses a page heading to decide whether the title is Company - Role or Role - Company", () => {
+    setup(`<h2>Senior Backend Engineer</h2><p>text</p>`, "Hooli - Senior Backend Engineer");
+    expect(scrapeJob(document, "u")).toMatchObject({
+      title: "Senior Backend Engineer",
+      company: "Hooli",
+    });
+    setup(`<h2>Senior Backend Engineer</h2><p>text</p>`, "Senior Backend Engineer - Hooli");
+    expect(scrapeJob(document, "u")).toMatchObject({
+      title: "Senior Backend Engineer",
+      company: "Hooli",
+    });
+  });
   it("prefers schema.org JobPosting JSON-LD", () => {
     setup(
       `<script type="application/ld+json">${JSON.stringify({ "@graph": [{ "@type": "JobPosting", title: "Data Engineer", description: "<p>Build <b>pipelines</b>.</p>", hiringOrganization: { name: "Globex" } }] })}</script><h1>Other</h1>`,

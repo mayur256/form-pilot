@@ -285,3 +285,43 @@ describe("ids, registry", () => {
     expect(JSON.stringify(f)).not.toMatch(/<[a-z]/i);
   });
 });
+
+describe("popups and button triggers", () => {
+  it("does not report a combobox's popup listbox as its own field", () => {
+    const f =
+      scan(`<label id="l">Skills</label><input role="combobox" aria-labelledby="l" aria-controls="menu" aria-expanded="true">
+      <div id="menu" role="listbox"><div role="option">A</div><div role="option">B</div></div>
+      <div role="listbox" aria-label="Standalone list" aria-multiselectable="true"><div role="option">X</div></div>`);
+    expect(f.map((x) => [x.label, x.type])).toEqual([
+      ["Skills", "combobox"],
+      ["Standalone list", "multiselect"],
+    ]);
+    expect(f[0]?.options).toEqual(["A", "B"]);
+  });
+  it("treats button[aria-haspopup=listbox] as a dropdown field, ignoring its placeholder text as a value", () => {
+    const f =
+      scan(`<label for="c">Country<abbr title="required">*</abbr></label><button id="c" type="button" aria-haspopup="listbox">Select One</button>
+      <label for="p">Phone type</label><button id="p" type="button" aria-haspopup="listbox">Mobile</button><button type="button">Save and Continue</button>`);
+    expect(f.map((x) => [x.label, x.type, x.required, x.currentValue])).toEqual([
+      ["Country", "combobox", true, undefined],
+      ["Phone type", "combobox", false, "Mobile"],
+    ]);
+  });
+});
+
+describe("scanning is strictly read-only (rule 1)", () => {
+  it("does not mutate the DOM, change values, move focus or dispatch any event", () => {
+    document.body.innerHTML = `<form><label>Name <input name="n" value="Jane"></label><label><input type="checkbox" name="c" checked> Agree</label>
+      <select name="s"><option>A</option><option selected>B</option></select><button type="submit">Submit application</button></form>`;
+    const before = document.body.innerHTML;
+    const events: string[] = [];
+    for (const type of ["click", "input", "change", "focus", "blur", "submit"]) {
+      document.addEventListener(type, () => events.push(type), true);
+    }
+    const focused = document.activeElement;
+    scanFrame({ frameId: 0, registry, checkSize: false });
+    expect(document.body.innerHTML).toBe(before);
+    expect(document.activeElement).toBe(focused);
+    expect(events).toEqual([]);
+  });
+});

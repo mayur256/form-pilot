@@ -6,8 +6,8 @@ export interface Candidate {
   el: Element;
   /** Nearest preceding visible heading in document order. */
   heading: string;
-  /** Legend of the enclosing fieldset, if any. */
-  legend: string;
+  /** Legends of enclosing fieldsets, outermost first. */
+  legends: string[];
 }
 
 export interface WalkResult {
@@ -49,7 +49,41 @@ export function isCandidateElement(el: Element): boolean {
   const ce = el.getAttribute("contenteditable");
   if (ce !== null && ce !== "false") return true;
   const role = el.getAttribute("role");
-  return role !== null && CUSTOM_ROLES.has(role);
+  if (role === "radiogroup")
+    return (
+      el.querySelector("[role='radio']") !== null ||
+      el.querySelector("input[type='radio']") === null
+    );
+  if (role !== null && CUSTOM_ROLES.has(role)) return role !== "listbox" || !isControlledPopup(el);
+  // Dropdown triggers that are plain buttons (Workday and similar): <button aria-haspopup="listbox">
+  return (
+    el.getAttribute("aria-haspopup") === "listbox" &&
+    (el.localName === "button" || role === "button")
+  );
+}
+
+const controlledIdsCache = new WeakMap<Node, Set<string>>();
+
+/** A listbox that some combobox/trigger points at via aria-controls/aria-owns is its popup, not a field. */
+function isControlledPopup(listbox: Element): boolean {
+  const root = listbox.getRootNode();
+  let ids = controlledIdsCache.get(root);
+  if (!ids) {
+    ids = new Set();
+    (root as Document | ShadowRoot)
+      .querySelectorAll("[aria-controls], [aria-owns]")
+      .forEach((n) => {
+        for (const v of [n.getAttribute("aria-controls"), n.getAttribute("aria-owns")])
+          v?.split(/\s+/).forEach((id) => id && ids!.add(id));
+      });
+    controlledIdsCache.set(root, ids);
+  }
+  return listbox.id !== "" && ids.has(listbox.id);
+}
+
+/** Drop cached lookups at the start of every scan. */
+export function resetWalkerCaches(root: Node): void {
+  controlledIdsCache.delete(root);
 }
 
 function visibleForField(el: Element, vis: VisibilityOptions): boolean {
@@ -80,15 +114,16 @@ export function walk(root: Document | ShadowRoot | Element, vis: VisibilityOptio
   let unreadable = 0;
   const consumed = new Set<Element>();
 
-  const visit = (node: Element, legend: string): void => {
+  const visit = (node: Element, legends: string[]): void => {
     if (node.matches(HEADING) && isVisible(node, vis)) {
       const t = truncate(textWithoutControls(node));
       if (t) heading = t;
     }
-    let nextLegend = legend;
+    let nextLegends = legends;
     if (node.localName === "fieldset") {
       const lg = node.querySelector(":scope > legend");
-      nextLegend = lg ? truncate(textWithoutControls(lg)) : legend;
+      const text = lg ? truncate(textWithoutControls(lg)) : "";
+      if (text) nextLegends = [...legends, text];
     }
 
     if (!consumed.has(node) && isCandidateElement(node)) {
@@ -98,12 +133,12 @@ export function walk(root: Document | ShadowRoot | Element, vis: VisibilityOptio
       }
       const inCombobox = node.localName === "input" && node.closest("[role='combobox']:not(input)");
       if (!inCombobox && visibleForField(node, vis))
-        candidates.push({ el: node, heading, legend: nextLegend });
+        candidates.push({ el: node, heading, legends: nextLegends });
     }
 
     const shadow = shadowRootOf(node);
     if (shadow) {
-      for (const child of shadow.children) visit(child, nextLegend);
+      for (const child of shadow.children) visit(child, nextLegends);
     } else if (
       node.localName.includes("-") &&
       node.childNodes.length === 0 &&
@@ -111,10 +146,10 @@ export function walk(root: Document | ShadowRoot | Element, vis: VisibilityOptio
     ) {
       unreadable++;
     }
-    for (const child of node.children) visit(child, nextLegend);
+    for (const child of node.children) visit(child, nextLegends);
   };
 
   const start = root instanceof Element ? [root] : [...root.children];
-  for (const el of start) visit(el, "");
+  for (const el of start) visit(el, []);
   return { candidates, unreadableShadowHosts: unreadable };
 }

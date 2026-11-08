@@ -3,7 +3,7 @@ import { buildFields } from "./build";
 import { resetLabelCaches } from "./label";
 import { ElementRegistry } from "./registry";
 import type { VisibilityOptions } from "./visibility";
-import { walk } from "./walker";
+import { resetWalkerCaches, walk } from "./walker";
 
 export interface ScanOptions {
   frameId: number;
@@ -29,6 +29,7 @@ export function scanFrame({
   const vis: VisibilityOptions = { checkSize };
   registry.clear();
   resetLabelCaches(doc);
+  resetWalkerCaches(doc);
   const { candidates, unreadableShadowHosts } = walk(doc, vis);
   const fields = buildFields(candidates, vis).map((b, i): FieldRecord => {
     const id = `f${frameId}_${i + 1}`;

@@ -133,6 +133,17 @@ export function scrapeJob(doc: Document, url: string): JobInfo {
     if (description.length < 200) description = largestBlock(doc);
   }
 
+  // "Role - Company" vs "Company - Role" is ambiguous in page titles; a heading on the page settles it.
+  const headings = [...doc.querySelectorAll("h1, h2")].map((h) => collapse(h.textContent ?? ""));
+  if (
+    fromTitle.title &&
+    fromTitle.company &&
+    headings.includes(fromTitle.company) &&
+    !headings.includes(fromTitle.title)
+  ) {
+    [fromTitle.title, fromTitle.company] = [fromTitle.company, fromTitle.title];
+  }
+
   const title =
     ld?.title ||
     collapse(doc.querySelector("h1")?.textContent ?? "") ||
