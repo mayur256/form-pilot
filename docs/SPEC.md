@@ -205,7 +205,7 @@ Settings = {
 ```
 
 ### 5.6 SQLite tables
-`profile` (single row JSON), `answers`, `mapping_cache` (`domain`, `signature`, `decision_json`, `hits`, `updatedAt`), `corrections` (audit trail), `applications` (`url`, `domain`, `company?`, `role?`, `startedAt`, `fieldsTotal`, `fieldsFilled`, `fieldsCorrected`, `tokens`), `settings`.
+`profile` (single row JSON), `answers`, `mapping_cache` (`domain`, `signature`, `decision_json`, `hits`, `updatedAt`), `corrections` (audit trail), `applications` (`url`, `domain`, `company?`, `role?`, `startedAt`, `fieldsTotal`, `fieldsFilled`, `fieldsCorrected`, `tokens`), `settings`, `llm_usage` (per-call token ledger backing the §7.6 caps).
 
 ---
 
@@ -404,7 +404,7 @@ All routes require header `X-Autofill-Token` (random secret generated on first s
 | Method | Route | Purpose |
 |---|---|---|
 | POST | `/profile/parse` | multipart PDF upload → Claude parses (PDF sent as a document block) → Profile; stores resume file |
-| GET/PUT | `/profile` | read / edit profile |
+| GET/PUT | `/profile` | read / edit profile (PUT body excludes `resumeFile`, which the server owns) |
 | GET | `/profile/resume` | resume bytes for upload fields |
 | GET/POST/PUT/DELETE | `/answers` | answer bank CRUD |
 | POST | `/map` | FieldRecord[] + JD → FillPlan |
