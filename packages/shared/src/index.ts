@@ -217,6 +217,16 @@ export function defaultSettings(models: { mapping: string; writing: string }): S
   };
 }
 
+// ── Job info (SPEC §6.5): scraped from the page, sent with /map ───────────────
+export const JobInfoSchema = z.object({
+  url: z.string(),
+  title: z.string().optional(),
+  company: z.string().optional(),
+  description: z.string().optional(),
+  pageTitle: z.string().optional(),
+});
+export type JobInfo = z.infer<typeof JobInfoSchema>;
+
 // ── Transport ──────────────────────────────────────────────────────────────────
 export const AUTH_HEADER = "X-Autofill-Token";
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:4317";
