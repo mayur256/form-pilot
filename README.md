@@ -11,7 +11,7 @@ An LLM-powered Chrome extension that reads job application forms on any site and
 ## Quick start
 ```bash
 pnpm install
-cp apps/server/.env.example apps/server/.env   # add ANTHROPIC_API_KEY
+cp apps/server/.env.example apps/server/.env   # add GROQ_API_KEY (free tier is fine; keep caps low)
 pnpm db:migrate
 pnpm dev
 ```
@@ -23,7 +23,7 @@ Load `apps/extension/.output/chrome-mv3-dev` (from `pnpm dev`) or `apps/extensio
 Generic engine works on most forms. Dedicated adapters (in progress): Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, LinkedIn Easy Apply, Naukri, Taleo, SuccessFactors.
 
 ## Privacy
-Everything runs locally. Your resume, profile and answers never leave your machine except as the minimal context sent to the Anthropic API for each fill.
+Everything runs locally. Your resume, profile and answers never leave your machine except as the minimal context sent to the Groq API for each fill.
 
 ## Docs
 - `docs/SPEC.md` — full technical specification and milestones

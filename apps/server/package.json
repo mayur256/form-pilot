@@ -12,7 +12,6 @@
     "db:migrate": "tsx src/db/migrate.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.6.0",
     "@fastify/cors": "^11.4.1",
     "@fastify/multipart": "^10.1.8",
     "@job-autofill/shared": "workspace:*",
@@ -20,6 +19,7 @@
     "dotenv": "^18.0.9",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
+    "unpdf": "^2.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -10,14 +10,14 @@ Job Autofill: a Chrome MV3 extension + local Fastify server that reads job appli
 ## Hard rules (never violate)
 1. **Never auto-submit.** No code may click elements matching `/submit|apply|send application/i`. Keep the guard in `apps/extension/src/fill/` covered by a test.
 2. **Never fabricate user data.** Unknown → `value: null` with a `note`. Option fields must use an exact provided option.
-3. **API key only in `apps/server/.env`.** Never import the Anthropic SDK in the extension.
+3. **API key only in `apps/server/.env`.** Never import an LLM SDK or call the LLM provider from the extension.
 4. **No raw HTML to the LLM.** Only compact `FieldRecord`s.
 5. **No real personal data in the repo.** Fixtures use `tests/fixtures/profile.fake.json`. Never commit `.env`, `*.db`, `data/`.
 6. **Model IDs come from config/env**, never hardcoded in logic.
 7. No CAPTCHA solving or bot-detection evasion; pause and hand control to the user.
 
 ## Stack
-TypeScript strict · pnpm workspaces · WXT + React + Tailwind (extension) · Fastify + better-sqlite3 + Drizzle (server) · zod in `packages/shared` · `@anthropic-ai/sdk` with tool-use structured output · Vitest · Playwright.
+TypeScript strict · pnpm workspaces · WXT + React + Tailwind (extension) · Fastify + better-sqlite3 + Drizzle (server) · zod in `packages/shared` · Groq (OpenAI-compatible chat API via `fetch`, forced tool-call structured output; D-029) · Vitest · Playwright.
 
 ## Layout
 - `apps/extension/` — `entrypoints/` (background, content, sidepanel), `src/extract`, `src/fill`, `src/adapters`, `src/jd`, `src/steps`

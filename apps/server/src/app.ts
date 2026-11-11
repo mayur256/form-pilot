@@ -1,11 +1,10 @@
-import Anthropic from "@anthropic-ai/sdk";
 import cors from "@fastify/cors";
 import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import { AUTH_HEADER } from "@job-autofill/shared";
 import type { Config } from "./config";
 import type { Db } from "./db/client";
-import { CapExceededError, LlmValidationError, MissingApiKeyError } from "./errors";
+import { CapExceededError, LlmHttpError, LlmValidationError, MissingApiKeyError } from "./errors";
 import type { LlmClient } from "./llm/client";
 import { answersRoutes } from "./routes/answers";
 import { MAX_RESUME_BYTES, profileRoutes } from "./routes/profile";
@@ -72,9 +71,15 @@ export async function buildApp({
     if (err instanceof LlmValidationError) {
       return reply.code(502).send({ error: "llm_invalid_output", message: err.message });
     }
-    if (err instanceof Anthropic.APIError) {
+    if (err instanceof LlmHttpError) {
       req.log.error({ status: err.status }, "llm provider error");
-      return reply.code(502).send({ error: "llm_error", status: err.status ?? null });
+      if (err.status === 429) {
+        return reply.code(429).send({
+          error: "provider_rate_limited",
+          retryAfterSeconds: err.retryAfterSeconds ?? null,
+        });
+      }
+      return reply.code(502).send({ error: "llm_error", status: err.status });
     }
     const e = err as { statusCode?: number; code?: string; message?: string };
     if (e.statusCode && e.statusCode < 500) {

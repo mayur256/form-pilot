@@ -78,7 +78,7 @@ describe("config + token", () => {
     const c = loadConfig({ MAPPING_MODEL: "m-x", WRITING_MODEL: "", ANTHROPIC_API_KEY: "" });
     expect(c.models.mapping).toBe("m-x");
     expect(c.models.writing.length).toBeGreaterThan(0);
-    expect(c.anthropicApiKey).toBeUndefined();
+    expect(c.groqApiKey).toBeUndefined();
   });
 
   it("generates a 0600 token once and then reuses it", () => {

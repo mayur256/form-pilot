@@ -212,8 +212,8 @@ export function defaultSettings(models: { mapping: string; writing: string }): S
     useCache: true,
     maxFreeTextWords: 150,
     fillEEO: "decline",
-    maxTokensPerApplication: 100_000,
-    maxTokensPerDay: 1_000_000,
+    maxTokensPerApplication: 30_000,
+    maxTokensPerDay: 100_000,
   };
 }
 
