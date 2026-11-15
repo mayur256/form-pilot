@@ -47,7 +47,7 @@ An LLM-powered browser extension that reads job application forms on any website
                  └─ SQLite (profile, answers, mapping cache, application log)
                                  │
                                  ▼
-                         Anthropic API (key lives only here)
+                         Groq API (key lives only here; D-029)
 ```
 
 **Why this split:** the extension operates inside the user's logged-in browser (works on any site, low bot-detection risk, user can watch). The local server holds the API key and personal data so neither is exposed in extension storage, and it becomes the backend for the future dashboard.
@@ -417,7 +417,7 @@ All routes require header `X-Autofill-Token` (random secret generated on first s
 ---
 
 ## 14. Security and privacy
-- `ANTHROPIC_API_KEY` lives only in `apps/server/.env`; never in extension code or storage.
+- `GROQ_API_KEY` (D-029) lives only in `apps/server/.env`; never in extension code or storage.
 - Personal data stays in local SQLite. `.env`, `*.db`, and `data/` are gitignored. Test fixtures must contain no real personal data — use a fake profile (`tests/fixtures/profile.fake.json`).
 - Extension permissions kept minimal: `activeTab`, `scripting`, `sidePanel`, `storage`, host permission for `http://127.0.0.1/*`. Content script injected on demand (via `activeTab` + `scripting`) rather than on `<all_urls>` at load, where possible.
 - Don't log full field values at info level; log counts and signatures.
@@ -469,7 +469,7 @@ Playwright batch runner (still stops before submit).
 ## 17. Environment
 `apps/server/.env.example`:
 ```
-ANTHROPIC_API_KEY=
+GROQ_API_KEY=
 MAPPING_MODEL=claude-haiku-5-5
 WRITING_MODEL=claude-sonnet-5-5
 PORT=4317
