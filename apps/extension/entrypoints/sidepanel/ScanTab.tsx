@@ -1,18 +1,21 @@
 import { useState } from "react";
+import type { Api } from "../../src/api";
+import { FillSection } from "./FillSection";
 import { ScanResponseSchema, type ScanResponse } from "../../src/messaging";
 import { Notice, btnCls } from "./ui";
 
 type Ok = Extract<ScanResponse, { ok: true }>;
 
 /** `?tabId=` lets the panel be opened in its own tab for debugging; normally the active tab is scanned. */
-const debugTabId = (): number | undefined => {
+export const debugTabId = (): number | undefined => {
   const v = new URLSearchParams(location.search).get("tabId");
   return v && /^\d+$/.test(v) ? Number(v) : undefined;
 };
 
-export function ScanTab() {
+export function ScanTab({ api }: { api: Api | undefined }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Ok | undefined>();
+  const [scanNo, setScanNo] = useState(0);
   const [error, setError] = useState<string | undefined>();
 
   const scan = async () => {
@@ -26,8 +29,10 @@ export function ScanTab() {
       });
       const parsed = ScanResponseSchema.safeParse(raw);
       if (!parsed.success) throw new Error("Unexpected response from the background worker.");
-      if (parsed.data.ok) setResult(parsed.data);
-      else {
+      if (parsed.data.ok) {
+        setResult(parsed.data);
+        setScanNo((n) => n + 1);
+      } else {
         setResult(undefined);
         setError(parsed.data.message);
       }
@@ -69,34 +74,43 @@ export function ScanTab() {
             </Notice>
           ))}
 
-          <ol className="space-y-1" aria-label="Fields">
-            {result.fields.map((f) => (
-              <li key={f.id} className="rounded border border-neutral-200 p-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium">
-                    {f.label || <em className="text-neutral-500">(no label)</em>}
-                  </span>
-                  {f.required && (
-                    <span className="rounded bg-red-100 px-1 text-red-800">required</span>
-                  )}
-                  <span className="rounded bg-neutral-100 px-1 text-neutral-700">{f.type}</span>
-                  {f.frameId !== 0 && (
-                    <span className="rounded bg-neutral-100 px-1 text-neutral-700">
-                      frame {f.frameId}
+          {api ? (
+            <FillSection key={scanNo} api={api} scan={result} tabId={debugTabId()} />
+          ) : (
+            <Notice kind="error">Connect to the server (token above) to map and fill.</Notice>
+          )}
+
+          <details>
+            <summary className="cursor-pointer">Detected fields</summary>
+            <ol className="space-y-1" aria-label="Fields">
+              {result.fields.map((f) => (
+                <li key={f.id} className="rounded border border-neutral-200 p-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-medium">
+                      {f.label || <em className="text-neutral-500">(no label)</em>}
                     </span>
+                    {f.required && (
+                      <span className="rounded bg-red-100 px-1 text-red-800">required</span>
+                    )}
+                    <span className="rounded bg-neutral-100 px-1 text-neutral-700">{f.type}</span>
+                    {f.frameId !== 0 && (
+                      <span className="rounded bg-neutral-100 px-1 text-neutral-700">
+                        frame {f.frameId}
+                      </span>
+                    )}
+                  </div>
+                  {f.section && <p className="text-neutral-500">{f.section}</p>}
+                  {f.options && (
+                    <p className="text-neutral-600">
+                      {f.options.length} option{f.options.length === 1 ? "" : "s"}:{" "}
+                      {f.options.slice(0, 4).join(", ")}
+                      {f.options.length > 4 ? "…" : ""}
+                    </p>
                   )}
-                </div>
-                {f.section && <p className="text-neutral-500">{f.section}</p>}
-                {f.options && (
-                  <p className="text-neutral-600">
-                    {f.options.length} option{f.options.length === 1 ? "" : "s"}:{" "}
-                    {f.options.slice(0, 4).join(", ")}
-                    {f.options.length > 4 ? "…" : ""}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ol>
+                </li>
+              ))}
+            </ol>
+          </details>
         </>
       )}
     </div>

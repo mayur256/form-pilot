@@ -8,6 +8,8 @@ const COLORS: Record<HighlightColor, string> = {
 const ATTR = "data-job-autofill-highlight";
 const PREV_OUTLINE = "data-job-autofill-prev-outline";
 const PREV_OFFSET = "data-job-autofill-prev-offset";
+/** Tracked directly (not queried) so highlights inside shadow roots are cleaned up too. */
+const active = new Set<WeakRef<HTMLElement>>();
 
 /** Outline-only (no layout shift). The previous inline outline is saved so cleanup restores it. */
 export function highlight(el: Element, color: HighlightColor): void {
@@ -16,19 +18,23 @@ export function highlight(el: Element, color: HighlightColor): void {
     el.setAttribute(PREV_OUTLINE, el.style.outline);
     el.setAttribute(PREV_OFFSET, el.style.outlineOffset);
   }
+  active.add(new WeakRef(el));
   el.setAttribute(ATTR, color);
   el.style.outline = `2px solid ${COLORS[color]}`;
   el.style.outlineOffset = "1px";
 }
 
-export function clearHighlights(root: ParentNode = document): void {
-  for (const el of Array.from(root.querySelectorAll<HTMLElement>(`[${ATTR}]`))) {
+export function clearHighlights(): void {
+  for (const ref of active) {
+    const el = ref.deref();
+    if (!el) continue;
     el.style.outline = el.getAttribute(PREV_OUTLINE) ?? "";
     el.style.outlineOffset = el.getAttribute(PREV_OFFSET) ?? "";
     el.removeAttribute(ATTR);
     el.removeAttribute(PREV_OUTLINE);
     el.removeAttribute(PREV_OFFSET);
   }
+  active.clear();
 }
 
 /** Scroll into view and pulse briefly so the owner can find the field a review row points at. */

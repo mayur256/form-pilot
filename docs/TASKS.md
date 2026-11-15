@@ -10,7 +10,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
 | M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live Groq check) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
-| M3 Mapping + fill (MVP) | `m3-mapping-fill` | 8/13 | [M3](audit/M3.md) |
+| M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
@@ -90,11 +90,11 @@ Goal: ≥90% correct fill on mixed set with generic engine only; no Submit click
 | M3-06 | Filler: `setNativeValue` + typing fallback with read-back, select, radio/checkbox via `.click()`, file via `DataTransfer`, contenteditable | §8.1–8.6 | F7 | done | `fill/setters.ts`, `fill/filler.ts` + `filler.test.ts` (happy-dom): native setter + read-back + typing fallback, select, radio/checkbox via guarded click, checkbox groups, file via DataTransfer, contenteditable. Custom dropdowns return `unsupported` (red) until M4 |
 | M3-07 | Fill rules: no overwrite w/o "Overwrite", 50–150 ms jitter, green/amber/red highlights, cleanup | §8.7 | | done | `filler.ts` (no overwrite unless asked, jitter after real writes only, tested) + `highlight.ts` (green/amber/red outlines, previous outline restored on clear) |
 | M3-08 | **No-submit guard** in `apps/extension/src/fill/` + test that no click can hit `/submit\|apply\|send application/i` | §8.7 | R1 | done | `fill/guard.ts` (`safeClick` is the only click path; refuses submit-type controls and /submit|apply|send application/i) + `guard.test.ts` + whole-form test in `filler.test.ts` asserting no submit event and no click on Submit/Apply controls |
-| M3-09 | Review table: editable values, confidence badge, source chip, note, click-to-scroll/flash, edit writes to page | §11 | F10 | todo | |
-| M3-10 | Settings wiring: `dryRun`, `confidenceThreshold`, `autoFillHighConfidence`, `fillEEO` | §5.5 | | todo | |
-| M3-11 | Playwright harness: unpacked extension + fixture + mocked `/map`; assert DOM and post-blur state | §15 | | todo | |
-| M3-12 | `pnpm eval`: eval cases `(fields, profile, answers) → expected decisions`, real API, not in CI | §15 | | todo | |
-| M3-13 | Close M3: measure ≥90% on mixed set; fill `audit/M3.md`; merge | | | todo | |
+| M3-09 | Review table: editable values, confidence badge, source chip, note, click-to-scroll/flash, edit writes to page | §11 | F10 | done | `FillSection.tsx`: editable values (select for option fields), confidence %, source chip, sensitive/Review/Auto/Missing badges, note, Fill/Confirm per row, click label → flash, edit writes to page (E2E `fill.spec.ts`). Flash is wired and manually unverified visually (not asserted in E2E) |
+| M3-10 | Settings wiring: `dryRun`, `confidenceThreshold`, `autoFillHighConfidence`, `fillEEO` | §5.5 | | done | Panel reads `dryRun`, `confidenceThreshold`, `autoFillHighConfidence` (D-031); `fillEEO` applied server-side. E2E: dry run leaves page untouched; auto-fill off waits for "Fill all" |
+| M3-11 | Playwright harness: unpacked extension + fixture + mocked `/map`; assert DOM and post-blur state | §15 | | done | `tests/e2e/fill.spec.ts` (6 tests, real Chromium + built extension, mocked server): whole-form fill, post-blur survival on a controlled-input fixture (mutation-checked: disabling the typing fallback fails it), amber/green highlights, no HTML in /map body, no submit click/navigation, cap error shown. Full suite 25/25 ×3 runs |
+| M3-12 | `pnpm eval`: eval cases `(fields, profile, answers) → expected decisions`, real API, not in CI | §15 | | done | `pnpm eval` → `apps/server/src/eval/{cases,score,run}.ts`: 18 fake-person cases (4+ must-be-null), one LLM call (~3k tokens), `--max-tokens` hard budget, exits non-zero below 90% or on any fabrication. Scorer unit-tested without the API. **Not yet run against Groq** |
+| M3-13 | Close M3: measure ≥90% on mixed set; fill `audit/M3.md`; merge | | | blocked | Needs a live `pnpm eval` run (GROQ key present, owner to run) and the real mixed fixture set (B-03) |
 
 ## M4 — Hard widgets + multi-step
 Goal: Workday fixture flow completable with manual review only; combobox fill+verify ≥90%.

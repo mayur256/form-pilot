@@ -155,6 +155,7 @@ test("Scan tab shows job, field count, frames, warnings and fields", async () =>
   await panel.getByText("5 fields in 3 frames").waitFor();
   await expect(panel.getByLabel("Job")).toContainText("Backend Engineer");
   await expect(panel.getByLabel("Job")).toContainText("Umbrella Corp");
+  await panel.getByText("Detected fields").click(); // collapsed by default now that the review table leads
   const list = panel.getByRole("list", { name: "Fields" });
   await expect(list.getByRole("listitem")).toHaveCount(5);
   await expect(list).toContainText("What is your notice period?");

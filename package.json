@@ -13,7 +13,7 @@
     "build": "pnpm -r build",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "eval": "node scripts/not-yet.mjs eval M3-12",
+    "eval": "pnpm --filter @job-autofill/server eval",
     "db:migrate": "pnpm --filter @job-autofill/server db:migrate",
     "lint": "eslint .",
     "format": "prettier --write .",

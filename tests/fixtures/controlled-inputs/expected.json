@@ -1,0 +1,21 @@
+{
+  "description": "Controlled input that reverts non-typing writes, plus blur validation: the filler must fall back to typing and values must survive blur",
+  "origin": "synthetic",
+  "fields": [
+    {
+      "label": "Full name",
+      "type": "text",
+      "name": "full_name"
+    },
+    {
+      "label": "Email",
+      "type": "email",
+      "name": "email"
+    },
+    {
+      "label": "Phone",
+      "type": "tel",
+      "name": "phone"
+    }
+  ]
+}
