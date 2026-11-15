@@ -8,6 +8,8 @@ const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === 
 // Model IDs live here (config) and nowhere else in logic (rule 6).
 const EnvSchema = z.object({
   GROQ_API_KEY: z.preprocess(blankToUndefined, z.string().optional()),
+  // Optional; only set for reasoning models (e.g. gpt-oss). Lower = fewer hidden reasoning tokens.
+  REASONING_EFFORT: z.preprocess(blankToUndefined, z.enum(["low", "medium", "high"]).optional()),
   MAPPING_MODEL: z.preprocess(blankToUndefined, z.string().default("openai/gpt-oss-20b")),
   WRITING_MODEL: z.preprocess(blankToUndefined, z.string().default("openai/gpt-oss-120b")),
   PORT: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(65535).default(4317)),
@@ -21,6 +23,7 @@ export interface Config {
   dataDir: string;
   groqApiKey: string | undefined;
   models: { mapping: string; writing: string };
+  reasoningEffort: "low" | "medium" | "high" | undefined;
   extensionId: string | undefined;
 }
 
@@ -32,6 +35,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     dataDir: e.DATA_DIR,
     groqApiKey: e.GROQ_API_KEY,
     models: { mapping: e.MAPPING_MODEL, writing: e.WRITING_MODEL },
+    reasoningEffort: e.REASONING_EFFORT,
     extensionId: e.EXTENSION_ID,
   };
 }

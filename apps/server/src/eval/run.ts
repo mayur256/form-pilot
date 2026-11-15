@@ -33,7 +33,7 @@ const profile = ProfileSchema.parse({
 });
 const db = openDb(":memory:");
 const llm = createLlmClient({
-  api: createGroqApi(config.groqApiKey),
+  api: createGroqApi(config.groqApiKey, undefined, undefined, config.reasoningEffort),
   db,
   getCaps: () => ({ maxTokensPerApplication: budget, maxTokensPerDay: budget }),
 });

@@ -8,6 +8,7 @@ export function createGroqApi(
   apiKey: string | undefined,
   fetchImpl: typeof fetch = fetch,
   baseUrl: string = GROQ_BASE_URL,
+  reasoningEffort?: "low" | "medium" | "high",
 ): ChatApi | undefined {
   if (!apiKey) return undefined;
   return {
@@ -15,7 +16,9 @@ export function createGroqApi(
       const res = await fetchImpl(`${baseUrl}/chat/completions`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-        body: JSON.stringify(params),
+        body: JSON.stringify(
+          reasoningEffort ? { ...params, reasoning_effort: reasoningEffort } : params,
+        ),
       });
       if (!res.ok) {
         // The body can echo prompt content; keep only the status and retry hint.

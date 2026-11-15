@@ -12,7 +12,7 @@ const config = loadConfig();
 const db = openDb(config.dataDir);
 seedAnswersIfEmpty(db);
 const llm = createLlmClient({
-  api: createGroqApi(config.groqApiKey),
+  api: createGroqApi(config.groqApiKey, undefined, undefined, config.reasoningEffort),
   db,
   getCaps: () => getSettings(db, defaultSettings(config.models)),
 });

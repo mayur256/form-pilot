@@ -62,7 +62,7 @@ export function profileRoutes(app: FastifyInstance, { config, db, llm }: Deps): 
       system: PROFILE_PARSE_SYSTEM,
       user: `${PROFILE_PARSE_USER}\n\n--- RESUME TEXT ---\n${text}`,
       tool: SUBMIT_PROFILE_TOOL,
-      maxTokens: 3000,
+      maxTokens: 6000, // reasoning models spend part of this before the tool call
       temperature: 0,
     });
 

@@ -8,7 +8,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | Milestone | Branch | Tasks done | Audit |
 |---|---|---|---|
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
-| M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live Groq check) | [M1](audit/M1.md) |
+| M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
@@ -49,7 +49,7 @@ Goal: uploading a resume yields an editable profile that round-trips through SQL
 | M1-01 | Drizzle schema + migrations: `profile`, `answers`, `mapping_cache`, `corrections`, `applications`, `settings`; `pnpm db:migrate` | §5.6 | | done | `apps/server/src/db/{schema,client,repos,seed}.ts`, migration `drizzle/0000_*.sql`; `pnpm db:migrate`; test: in-memory and on-disk DBs have the same 7 tables (+`llm_usage`, D-021) |
 | M1-02 | `/settings` GET/PUT with defaults and zod validation; persists across restart | §13 | F13 | done | `routes/settings.ts`; `m1.test.ts`: defaults from config model IDs, persists across restart, rejects invalid, backfills new fields |
 | M1-03 | `/profile` GET/PUT; round-trip test against SQLite | §13 | F1 | done | `routes/profile.ts`; `m1.test.ts`: parse → edit → restart → read equals edited profile (on-disk SQLite) |
-| M1-04 | `/profile/parse`: multipart PDF → locally extracted text (unpdf) → Groq forced tool call → Profile via tool-use + zod (retry once); store resume file, sha256 | §7.2, §13 | F1, R3 | doing | Code + tests done against a stubbed LLM (415 on non-PDF, no LLM call, validation, nothing stored on failure). **Live parse not verified**: placeholder key gives `502 llm_error` (Anthropic 401), as designed. Blocked on B-01 for the real check |
+| M1-04 | `/profile/parse`: multipart PDF → locally extracted text (unpdf) → Groq forced tool call → Profile via tool-use + zod (retry once); store resume file, sha256 | §7.2, §13 | F1, R3 | done | Live parse 2026-11-15 (`openai/gpt-oss-20b`, `REASONING_EFFORT=low`): HTTP 200, ~3.7k tokens, 4 jobs / 2 degrees / 54 skills / 5 certs, all dates valid `YYYY-MM`, no fabricated empty fields. First attempt failed `tool_use_failed` (3000-token output budget starved by reasoning) → 6000. PDF hyperlink targets are now appended to the text (LinkedIn/portfolio were lost) |
 | M1-05 | `/profile/resume` serves resume bytes | §13 | | done | `GET /profile/resume`; test: byte-identical PDF; path-traversal tests (client `resumeFile` ignored on PUT; escaping stored path → 404) |
 | M1-06 | `/answers` CRUD + first-run seed of §5.2 keys (empty values) | §5.2 | F2 | done | `routes/answers.ts`; tests: 15 SPEC keys seeded empty once, no dupes on restart, CRUD, 409 duplicate, 404, 400; deleted seeds stay deleted |
 | M1-07 | LLM client wrapper: model IDs from config, zod-validate + one retry, token accounting, **cap enforcement** (per-app + per-day) with typed error | §7.2, §7.6 | R6, F13 | done | `llm/client.ts`; `client.test.ts` (7): forced tool, usage recorded, retry once with error appended, typed give-up, missing key, daily cap, per-app cap, cap re-checked before retry |
