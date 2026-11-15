@@ -37,6 +37,8 @@ export const ScanResponseSchema = z.discriminatedUnion("ok", [
     job: JobInfoSchema,
     /** Pages that need the owner (sign-in, account creation, CAPTCHA): the panel pauses until handled. */
     blockers: z.array(BlockerKindSchema),
+    /** The scanned tab, so the panel can ignore step-change messages from other tabs. */
+    tabId: z.number().int().optional(),
     /** Human-readable problems that don't stop the scan (a frame we couldn't reach, closed shadow DOM…). */
     warnings: z.array(z.string()),
   }),
@@ -174,3 +176,29 @@ export const FrameReadOptionsRequestSchema = z.object({
   fieldIds: z.array(z.string()),
 });
 export const FrameReadOptionsResponseSchema = z.object({ options: z.array(OptionsEntrySchema) });
+
+// ── multi-step (SPEC §9) ──────────────────────────────────────────────────────
+/** content script → panel: the page moved to a different step (fields replaced). */
+export const StepChangedSchema = z.object({ type: z.literal("step-changed"), url: z.string() });
+
+export const AdvanceRequestSchema = z.object({
+  type: z.literal("advance"),
+  tabId: z.number().int().optional(),
+});
+export type AdvanceRequest = z.infer<typeof AdvanceRequestSchema>;
+
+export const AdvanceOutcomeSchema = z.discriminatedUnion("clicked", [
+  z.object({ clicked: z.literal(true), label: z.string() }),
+  z.object({
+    clicked: z.literal(false),
+    reason: z.enum(["no_next_button", "refused_submit_like"]),
+  }),
+]);
+export const AdvanceResponseSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), outcome: AdvanceOutcomeSchema }),
+  z.object({ ok: z.literal(false), code: ScanErrorCodeSchema, message: z.string() }),
+]);
+export type AdvanceResponse = z.infer<typeof AdvanceResponseSchema>;
+
+export const FrameAdvanceRequestSchema = z.object({ type: z.literal("frame-advance") });
+export const FrameAdvanceResponseSchema = z.object({ outcome: AdvanceOutcomeSchema });

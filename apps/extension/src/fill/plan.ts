@@ -84,3 +84,33 @@ export function countRows(rows: Row[], filledIds: Set<string>, confirmed: Set<st
   }
   return { filled, review, missing };
 }
+
+export type AdvanceDecision = { ok: true } | { ok: false; reason: string };
+
+/**
+ * `autoAdvanceSteps` gate (SPEC §9): only when every required field on the step is answered and
+ * written, nothing failed, and nothing is waiting for the owner's confirmation.
+ */
+export function canAdvance(
+  rows: Row[],
+  results: Record<string, { status: string }>,
+  confirmed: Set<string>,
+): AdvanceDecision {
+  if (rows.some((r) => r.state === "missing")) {
+    return { ok: false, reason: "a required field has no answer" };
+  }
+  if (rows.some((r) => r.state === "writing")) {
+    return { ok: false, reason: "an answer still needs writing" };
+  }
+  const bad = Object.values(results).find((r) =>
+    ["failed", "unsupported", "not_found"].includes(r.status),
+  );
+  if (bad) return { ok: false, reason: "a field could not be filled" };
+  if (rows.some((r) => r.state === "confirm" && !confirmed.has(r.field.id))) {
+    return { ok: false, reason: "review and confirm the amber fields first" };
+  }
+  if (rows.some((r) => r.decision.value !== null && !results[r.field.id])) {
+    return { ok: false, reason: "not everything has been filled yet" };
+  }
+  return { ok: true };
+}

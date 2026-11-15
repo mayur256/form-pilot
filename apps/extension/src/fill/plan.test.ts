@@ -1,6 +1,6 @@
 import type { FieldRecord, FillDecision } from "@job-autofill/shared";
 import { describe, expect, it } from "vitest";
-import { buildRows, classify, countRows, toFillItem } from "./plan";
+import { buildRows, canAdvance, classify, countRows, toFillItem } from "./plan";
 
 const field = (o: Partial<FieldRecord> = {}): FieldRecord => ({
   id: "f0_1",
@@ -97,5 +97,43 @@ describe("toFillItem / buildRows / countRows", () => {
       review: 0,
       missing: 1,
     });
+  });
+});
+
+describe("canAdvance (autoAdvanceSteps gate)", () => {
+  const mk = (id: string, over: Partial<FillDecision> = {}, f: Partial<FieldRecord> = {}) =>
+    classify(field({ id, ...f }), dec({ fieldId: id, ...over }), 0.7);
+  const filled = (...ids: string[]) =>
+    Object.fromEntries(ids.map((i) => [i, { status: "filled" }]));
+
+  it("advances when everything is answered, written and nothing needs the owner", () => {
+    expect(canAdvance([mk("a"), mk("b")], filled("a", "b"), new Set())).toEqual({ ok: true });
+  });
+  it("never advances past a required field with no answer", () => {
+    const rows = [mk("a"), mk("c", { value: null }, { required: true })];
+    expect(canAdvance(rows, filled("a"), new Set())).toMatchObject({ ok: false });
+  });
+  it("waits for sensitive / low-confidence rows to be confirmed", () => {
+    const rows = [mk("a", { sensitive: true })];
+    expect(canAdvance(rows, filled("a"), new Set())).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("confirm"),
+    });
+    expect(canAdvance(rows, filled("a"), new Set(["a"]))).toEqual({ ok: true });
+  });
+  it("stops on any failed, unsupported or missing-element fill", () => {
+    for (const status of ["failed", "unsupported", "not_found"]) {
+      expect(canAdvance([mk("a")], { a: { status } }, new Set())).toMatchObject({ ok: false });
+    }
+  });
+  it("does not advance while answers are still unwritten", () => {
+    expect(canAdvance([mk("a")], {}, new Set())).toMatchObject({ ok: false });
+    expect(
+      canAdvance(
+        [mk("w", { value: null, source: "generated", note: "needs_writing" })],
+        {},
+        new Set(),
+      ),
+    ).toMatchObject({ ok: false });
   });
 });

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FillDecision, MapResponse, Settings } from "@job-autofill/shared";
 import { describeApiError, type Api } from "../../src/api";
-import { buildRows, countRows, toFillItem, type Row } from "../../src/fill/plan";
+import { buildRows, canAdvance, countRows, toFillItem, type Row } from "../../src/fill/plan";
 import {
+  AdvanceResponseSchema,
   FillResponseSchema,
   ReadOptionsResponseSchema,
   type FillItem,
@@ -30,12 +31,15 @@ export function FillSection({
   scan,
   tabId,
   paused = false,
+  autoRun = false,
 }: {
   api: Api;
   scan: Scan;
   tabId: number | undefined;
   /** A sign-in / account-creation / CAPTCHA page: the owner must act first (rule 7). */
   paused?: boolean;
+  /** Map (and fill) immediately: set when the owner chose "Fill this step" on a new-step banner. */
+  autoRun?: boolean;
 }) {
   const [settings, setSettings] = useState<Settings | undefined>();
   const [plan, setPlan] = useState<MapResponse | undefined>();
@@ -48,6 +52,9 @@ export function FillSection({
   const [fields, setFields] = useState<Scan["fields"]>(scan.fields);
   const [error, setError] = useState<string | undefined>();
   const [overwrite, setOverwrite] = useState(false);
+  const [advanceNote, setAdvanceNote] = useState<string | undefined>();
+  const resultsRef = useRef<Record<string, FillResult>>({});
+  const advanced = useRef(false);
   const applicationId = useRef<number | undefined>(undefined);
   const resume = useRef<ResumePayload | null | undefined>(undefined);
 
@@ -76,10 +83,11 @@ export function FillSection({
     if (!parsed.success) throw new Error("Unexpected response from the background worker.");
     const data = parsed.data;
     if (!data.ok) throw new Error(data.message);
-    setResults((prev) => ({
-      ...prev,
+    resultsRef.current = {
+      ...resultsRef.current,
       ...Object.fromEntries(data.results.map((r) => [r.fieldId, r])),
-    }));
+    };
+    setResults(resultsRef.current);
     return data.results;
   };
 
@@ -140,22 +148,69 @@ export function FillSection({
       applicationId.current = res.applicationId;
       setPlan(res);
       setResults({});
+      resultsRef.current = {};
+      advanced.current = false;
+      setAdvanceNote(undefined);
       setConfirmed(new Set());
       setEdited({});
       if (settings.dryRun || !settings.autoFillHighConfidence) return;
       const next = buildRows(mapped, res.decisions, settings.confidenceThreshold);
       await send(next.map((r) => toFillItem(r, { overwrite })));
+      await tryAdvance(next, new Set());
     });
 
-  const fillAll = () => guarded(async () => void (await send(rows.map((r) => itemFor(r)))));
+  /** `autoAdvanceSteps`: click Next only when the step is complete; never Submit (rule 1). */
+  const tryAdvance = async (rowsNow: Row[], confirmedNow: Set<string>) => {
+    if (!settings?.autoAdvanceSteps || settings.dryRun || advanced.current) return;
+    const gate = canAdvance(rowsNow, resultsRef.current, confirmedNow);
+    if (!gate.ok) {
+      setAdvanceNote(`Not advancing: ${gate.reason}.`);
+      return;
+    }
+    const raw: unknown = await chrome.runtime.sendMessage({
+      type: "advance",
+      ...(tabId !== undefined ? { tabId } : {}),
+    });
+    const parsed = AdvanceResponseSchema.safeParse(raw);
+    if (!parsed.success || !parsed.data.ok)
+      return setAdvanceNote("Could not reach the page to advance.");
+    const o = parsed.data.outcome;
+    if (o.clicked) {
+      advanced.current = true;
+      setAdvanceNote(`Clicked "${o.label}". Review the next step when it appears.`);
+    } else {
+      setAdvanceNote(
+        o.reason === "refused_submit_like"
+          ? "The next button may submit the form, so I left it for you to click."
+          : "No Next/Continue button found; continue yourself.",
+      );
+    }
+  };
+
+  // "Fill this step" from the new-step banner: map and fill as soon as settings have loaded.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoRun && settings && !paused && !autoStarted.current) {
+      autoStarted.current = true;
+      void run();
+    }
+  });
+
+  const fillAll = () =>
+    guarded(async () => {
+      await send(rows.map((r) => itemFor(r)));
+      await tryAdvance(rows, confirmed);
+    });
   const fillOne = (row: Row) =>
     guarded(
       async () => void (await send([itemFor(row, { confirmed: confirmed.has(row.field.id) })])),
     );
   const confirm = (row: Row) =>
     guarded(async () => {
-      setConfirmed((c) => new Set(c).add(row.field.id));
+      const nextConfirmed = new Set(confirmed).add(row.field.id);
+      setConfirmed(nextConfirmed);
       await send([{ ...itemFor(row, { confirmed: true }), apply: false }]);
+      await tryAdvance(rows, nextConfirmed);
     });
   const commitEdit = (row: Row, value: FillDecision["value"]) =>
     guarded(async () => {
@@ -219,6 +274,7 @@ export function FillSection({
       </div>
       {busy && <p aria-live="polite">{status ?? "Working…"}</p>}
       {error && <Notice kind="error">{error}</Notice>}
+      {advanceNote && <Notice kind="ok">{advanceNote}</Notice>}
       {dry && <Notice kind="ok">Dry run: the plan is shown but the page is never touched.</Notice>}
 
       {plan && (

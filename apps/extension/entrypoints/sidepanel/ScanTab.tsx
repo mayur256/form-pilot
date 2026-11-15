@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Api } from "../../src/api";
 import { BLOCKER_ADVICE } from "../../src/blockers";
 import { FillSection } from "./FillSection";
-import { ScanResponseSchema, type ScanResponse } from "../../src/messaging";
-import { Notice, btnCls } from "./ui";
+import { ScanResponseSchema, StepChangedSchema, type ScanResponse } from "../../src/messaging";
+import { Notice, btn2Cls, btnCls } from "./ui";
 
 type Ok = Extract<ScanResponse, { ok: true }>;
 
@@ -20,8 +20,26 @@ export function ScanTab({ api }: { api: Api | undefined }) {
   /** The owner says a detected blocker is a false alarm or already handled. */
   const [override, setOverride] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  /** The page moved to a new step since the last scan (SPEC §9). */
+  const [newStep, setNewStep] = useState(false);
+  /** "Fill this step": map and fill straight after the next scan. */
+  const [autoRun, setAutoRun] = useState(false);
+  const scannedTab = result?.tabId;
 
-  const scan = async () => {
+  useEffect(() => {
+    const onMessage = (raw: unknown, sender: chrome.runtime.MessageSender) => {
+      if (!StepChangedSchema.safeParse(raw).success) return;
+      // Ignore other tabs (the panel follows one tab; the content script only runs where activated).
+      if (scannedTab !== undefined && sender.tab?.id !== scannedTab) return;
+      setNewStep(true);
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => chrome.runtime.onMessage.removeListener(onMessage);
+  }, [scannedTab]);
+
+  const scan = async (fillAfter = false) => {
+    setNewStep(false);
+    setAutoRun(false); // never let the previous step's panel auto-run against a scan still in flight
     setBusy(true);
     setError(undefined);
     try {
@@ -33,6 +51,7 @@ export function ScanTab({ api }: { api: Api | undefined }) {
       const parsed = ScanResponseSchema.safeParse(raw);
       if (!parsed.success) throw new Error("Unexpected response from the background worker.");
       if (parsed.data.ok) {
+        setAutoRun(fillAfter); // set together with the new result so only the new section sees it
         setResult(parsed.data);
         setScanNo((n) => n + 1);
         setOverride(false);
@@ -53,6 +72,30 @@ export function ScanTab({ api }: { api: Api | undefined }) {
         {result ? "Re-scan" : "Scan page"}
       </button>
       {busy && <p aria-live="polite">Scanning…</p>}
+      {newStep && (
+        <div
+          role="status"
+          className="space-y-2 rounded border border-blue-300 bg-blue-50 px-2 py-2 text-blue-900"
+        >
+          <p className="font-medium">New step detected — Fill this step?</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={btnCls}
+              disabled={busy}
+              onClick={() => void scan(true)}
+            >
+              Scan and fill
+            </button>
+            <button type="button" className={btn2Cls} disabled={busy} onClick={() => void scan()}>
+              Scan only
+            </button>
+            <button type="button" className={btn2Cls} onClick={() => setNewStep(false)}>
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
       {error && <Notice kind="error">{error}</Notice>}
 
       {result && (
@@ -100,6 +143,7 @@ export function ScanTab({ api }: { api: Api | undefined }) {
               scan={result}
               tabId={debugTabId()}
               paused={result.blockers.length > 0 && !override}
+              autoRun={autoRun}
             />
           ) : (
             <Notice kind="error">Connect to the server (token above) to map and fill.</Notice>

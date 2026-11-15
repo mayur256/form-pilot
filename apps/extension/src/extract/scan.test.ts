@@ -325,3 +325,26 @@ describe("scanning is strictly read-only (rule 1)", () => {
     expect(events).toEqual([]);
   });
 });
+
+describe("field ids across scans (stale plans must miss, never misfill)", () => {
+  it("prefixes ids with the scan epoch and a stale id no longer resolves after a re-scan", () => {
+    document.body.innerHTML = `<label>First <input id="a"></label>`;
+    const registry = new ElementRegistry();
+    const first = scanFrame({ frameId: 0, registry, idPrefix: "s1.", checkSize: false });
+    expect(first.fields[0]!.id).toBe("s1.f0_1");
+    expect(registry.get("s1.f0_1")).toBe(document.getElementById("a"));
+
+    document.body.innerHTML = `<label>Phone <input id="b"></label>`;
+    const second = scanFrame({ frameId: 0, registry, idPrefix: "s2.", checkSize: false });
+    expect(second.fields[0]!.id).toBe("s2.f0_1");
+    expect(registry.get("s1.f0_1")).toBeUndefined(); // the old plan's id misses
+    expect(registry.get("s2.f0_1")).toBe(document.getElementById("b"));
+  });
+
+  it("defaults to no prefix so existing callers are unchanged", () => {
+    document.body.innerHTML = `<label>First <input></label>`;
+    expect(
+      scanFrame({ frameId: 3, registry: new ElementRegistry(), checkSize: false }).fields[0]!.id,
+    ).toBe("f3_1");
+  });
+});

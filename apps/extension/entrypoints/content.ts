@@ -2,9 +2,12 @@ import { detectBlockers } from "../src/blockers";
 import { ElementRegistry, scanFrame } from "../src/extract";
 import { scrapeJob } from "../src/jd/scrape";
 import { clearHighlights, flash } from "../src/fill/highlight";
+import { advanceStep } from "../src/steps/advance";
+import { createStepWatcher } from "../src/steps/watcher";
 import { readComboboxOptions } from "../src/fill/combobox";
 import { fillItems } from "../src/fill/filler";
 import {
+  FrameAdvanceRequestSchema,
   FrameClearRequestSchema,
   FrameFillRequestSchema,
   FrameFlashRequestSchema,
@@ -29,13 +32,38 @@ export default defineContentScript({
     g[LOADED] = true;
 
     const registry = new ElementRegistry();
+    let watcherFrameId = 0;
+    let epoch = 0;
+    // Started on the first scan (the owner activated the extension on this tab), never at load.
+    const watcher = createStepWatcher({
+      doc: document,
+      win: window,
+      // A throwaway registry keeps the live element ids valid while we compare field signatures.
+      collect: () =>
+        scanFrame({ frameId: watcherFrameId, registry: new ElementRegistry() }).fields.map(
+          (f) => f.signature,
+        ),
+      notify: (url) => {
+        chrome.runtime.sendMessage({ type: "step-changed", url }).catch(() => undefined);
+      },
+    });
+    let watching = false;
     chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
       const scan = FrameScanRequestSchema.safeParse(raw);
       if (scan.success) {
+        epoch++;
         const { fields, unreadableShadowHosts } = scanFrame({
           frameId: scan.data.frameId,
           registry,
+          idPrefix: `s${epoch}.`,
         });
+        watcherFrameId = scan.data.frameId;
+        const signatures = fields.map((f) => f.signature);
+        if (watching) watcher.rebase(signatures);
+        else {
+          watcher.start(signatures);
+          watching = true;
+        }
         const response: FrameScanResponse = {
           fields,
           unreadableShadowHosts,
@@ -54,6 +82,10 @@ export default defineContentScript({
           sendResponse({ results } satisfies FrameFillResponse);
         });
         return true; // async
+      }
+      if (FrameAdvanceRequestSchema.safeParse(raw).success) {
+        sendResponse({ outcome: advanceStep(document) });
+        return false;
       }
       const read = FrameReadOptionsRequestSchema.safeParse(raw);
       if (read.success) {

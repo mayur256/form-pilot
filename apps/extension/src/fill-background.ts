@@ -2,11 +2,15 @@ import {
   ClearRequestSchema,
   FillRequestSchema,
   FlashRequestSchema,
+  AdvanceRequestSchema,
+  FrameAdvanceResponseSchema,
   FrameFillResponseSchema,
   FrameReadOptionsResponseSchema,
   ReadOptionsRequestSchema,
   type ReadOptionsRequest,
   type ReadOptionsResponse,
+  type AdvanceRequest,
+  type AdvanceResponse,
   type FillItem,
   type FillRequest,
   type FillResponse,
@@ -69,6 +73,34 @@ export async function runClear(tabId?: number): Promise<void> {
   await Promise.all(injection.frameIds.map((f) => sendToFrame(tab.id, f, { type: "frame-clear" })));
 }
 
+/** Click the step's Next/Continue in whichever frame has one (never Submit: the guard refuses it). */
+export async function runAdvance(req: AdvanceRequest): Promise<AdvanceResponse> {
+  const tab = await resolveTab(req.tabId);
+  if (tab?.id === undefined) return { ok: false, code: "no_tab", message: "No active tab." };
+  const id = tab.id;
+  const injection = await injectContent(id);
+  if (!injection.ok) return injection;
+  let refused = false;
+  for (const frameId of [...injection.frameIds].sort((a, b) => a - b)) {
+    try {
+      const raw: unknown = await withTimeout(
+        chrome.tabs.sendMessage(id, { type: "frame-advance" }, { frameId }),
+        4000,
+      );
+      const parsed = FrameAdvanceResponseSchema.safeParse(raw);
+      if (!parsed.success) continue;
+      if (parsed.data.outcome.clicked) return { ok: true, outcome: parsed.data.outcome };
+      if (parsed.data.outcome.reason === "refused_submit_like") refused = true;
+    } catch {
+      /* frame not reachable: try the next one */
+    }
+  }
+  return {
+    ok: true,
+    outcome: { clicked: false, reason: refused ? "refused_submit_like" : "no_next_button" },
+  };
+}
+
 export async function runReadOptions(req: ReadOptionsRequest): Promise<ReadOptionsResponse> {
   const tab = await resolveTab(req.tabId);
   if (tab?.id === undefined) return { ok: false, code: "no_tab", message: "No active tab." };
@@ -107,6 +139,17 @@ export function registerFillHandler(): void {
           code: "failed",
           message: e instanceof Error ? e.message : "Fill failed.",
         } satisfies FillResponse),
+      );
+      return true;
+    }
+    const adv = AdvanceRequestSchema.safeParse(raw);
+    if (adv.success) {
+      runAdvance(adv.data).then(sendResponse, (e: unknown) =>
+        sendResponse({
+          ok: false,
+          code: "failed",
+          message: e instanceof Error ? e.message : "Advance failed.",
+        } satisfies AdvanceResponse),
       );
       return true;
     }

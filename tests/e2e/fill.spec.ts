@@ -161,7 +161,7 @@ async function setup(name: string): Promise<{ page: Page; panel: Page }> {
   await panel.goto(`chrome-extension://${extId}/sidepanel.html`);
   const tabId = await panel.evaluate(
     async (url) => (await chrome.tabs.query({ url }))[0]?.id,
-    page.url(),
+    page.url().split("#")[0]!, // match patterns ignore fragments
   );
   await panel.evaluate(
     async (server) => chrome.storage.local.set({ serverUrl: server, token: "test-token" }),
@@ -382,6 +382,137 @@ test("a CAPTCHA page pauses Map & fill until the owner says to continue", async 
       .locator(".g-recaptcha")
       .evaluate((el) => el.getAttribute("data-job-autofill-highlight")),
   ).toBeNull();
+  await panel.close();
+  await page.close();
+});
+
+const stepOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __step: number }).__step);
+
+test("a step change shows 'New step detected' and Scan and fill handles the next step", async () => {
+  const { page, panel } = await setup("multi-step");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^2 fields? in/).waitFor();
+  await expect(panel.getByText("New step detected")).toHaveCount(0);
+
+  // The owner clicks the page's own Next; the debounced watcher reports the new step.
+  await page.getByRole("button", { name: "Next" }).click();
+  expect(await stepOf(page)).toBe(2);
+  await expect(panel.getByText("New step detected — Fill this step?")).toBeVisible({
+    timeout: 5000,
+  });
+
+  await panel.getByRole("button", { name: "Scan and fill" }).click();
+  await expect(page.locator("input[name=phone]")).toHaveValue("+1 555 010 0199");
+  await expect(page.locator("input[name=auth][value=yes]")).toBeChecked();
+  await expect(panel.getByText("New step detected")).toHaveCount(0);
+  // Auto-advance is off by default: still on step 2, nothing submitted.
+  expect(await stepOf(page)).toBe(2);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
+  await panel.close();
+  await page.close();
+});
+
+test("a conditionally revealed field does not count as a new step", async () => {
+  const { page, panel } = await setup("multi-step");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^2 fields? in/).waitFor();
+  await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.innerHTML = '<label>Nickname <input name="nick"></label>';
+    document.querySelector("form")!.prepend(p);
+  });
+  await page.waitForTimeout(1500);
+  await expect(panel.getByText("New step detected")).toHaveCount(0);
+  await panel.close();
+  await page.close();
+});
+
+test("auto-advance clicks Next only when the step is complete, waits for sensitive confirmation, and never submits", async () => {
+  test.setTimeout(90_000);
+  state.settings = { ...state.settings, autoAdvanceSteps: true };
+  const { page, panel } = await setup("multi-step");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^2 fields? in/).waitFor();
+  await panel.getByRole("button", { name: /Map/ }).click();
+
+  // Step 1: both fields confident → filled → Next clicked by the extension.
+  await expect.poll(() => stepOf(page), { timeout: 15_000 }).toBe(2);
+  await expect(page.locator("input[name=first]")).toBeHidden(); // moved on
+
+  // Step 2 has a sensitive answer: filled, but the extension must wait for the owner's confirmation.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 10_000 });
+  await expect(page.locator("input[name=auth][value=yes]")).toBeChecked();
+  await expect(
+    panel.getByText(/Not advancing: review and confirm the amber fields first/),
+  ).toBeVisible();
+  expect(await stepOf(page)).toBe(2);
+
+  await row(panel, "legally authorized").getByRole("button", { name: "Confirm" }).click();
+  await expect.poll(() => stepOf(page), { timeout: 15_000 }).toBe(3);
+
+  // Step 3 ends in a real Submit button. It is never clicked, even with auto-advance on.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 10_000 });
+  await panel.getByRole("list", { name: "Review" }).waitFor();
+  await page.waitForTimeout(800);
+  expect(await stepOf(page)).toBe(3);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as Record<string, number>).__submits)).toBe(
+    0,
+  );
+  await panel.close();
+  await page.close();
+});
+
+test("regression: a plan from the previous step can't write into the new step's fields", async () => {
+  const { page, panel } = await setup("multi-step");
+  const tabId = await panel.evaluate(
+    async (url) => (await chrome.tabs.query({ url }))[0]?.id,
+    page.url().split("#")[0]!,
+  );
+  const scan = () =>
+    panel.evaluate(
+      (id) => chrome.runtime.sendMessage({ type: "scan", tabId: id }),
+      tabId,
+    ) as Promise<{
+      ok: true;
+      fields: { id: string; frameId: number; label: string; type: string }[];
+    }>;
+
+  const step1 = await scan(); // ids of step 1
+  await page.getByRole("button", { name: "Next" }).click(); // the page moves to step 2
+  const step2 = await scan();
+  expect(step2.fields.map((f) => f.label)).toEqual([
+    "Phone",
+    "Are you legally authorized to work here?",
+  ]);
+  expect(new Set(step1.fields.map((f) => f.id)).size).toBe(2);
+  for (const f of step1.fields) expect(step2.fields.map((x) => x.id)).not.toContain(f.id);
+
+  // Fill with step 1's ids (a stale plan): must miss, and must not touch step 2's inputs.
+  const stale = await panel.evaluate(
+    ([id, items]) => chrome.runtime.sendMessage({ type: "fill", tabId: id, items }),
+    [
+      tabId,
+      step1.fields.map((f) => ({
+        fieldId: f.id,
+        frameId: f.frameId,
+        type: "text",
+        value: "Jane",
+        apply: true,
+        overwrite: true,
+      })),
+    ] as const,
+  );
+  expect((stale as { results: { status: string }[] }).results.map((r) => r.status)).toEqual([
+    "not_found",
+    "not_found",
+  ]);
+  await expect(page.locator("input[name=phone]")).toHaveValue("");
   await panel.close();
   await page.close();
 });

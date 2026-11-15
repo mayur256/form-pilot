@@ -8,6 +8,11 @@ import { resetWalkerCaches, walk } from "./walker";
 export interface ScanOptions {
   frameId: number;
   registry: ElementRegistry;
+  /**
+   * Prepended to every field id. The content script passes a per-scan epoch so an id from an older
+   * scan can never resolve to a different element in a newer one (stale plans must miss, not misfill).
+   */
+  idPrefix?: string;
   doc?: Document;
   /** Disable only under happy-dom, which has no layout engine. */
   checkSize?: boolean;
@@ -23,6 +28,7 @@ export interface FrameScan {
 export function scanFrame({
   frameId,
   registry,
+  idPrefix = "",
   doc = document,
   checkSize = true,
 }: ScanOptions): FrameScan {
@@ -32,7 +38,7 @@ export function scanFrame({
   resetWalkerCaches(doc);
   const { candidates, unreadableShadowHosts } = walk(doc, vis);
   const fields = buildFields(candidates, vis).map((b, i): FieldRecord => {
-    const id = `f${frameId}_${i + 1}`;
+    const id = `${idPrefix}f${frameId}_${i + 1}`;
     registry.set(id, b.el, b.members);
     return { id, frameId, ...b.core };
   });
