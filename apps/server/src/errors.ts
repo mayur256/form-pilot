@@ -12,7 +12,7 @@ export class CapExceededError extends Error {
 
 export class MissingApiKeyError extends Error {
   constructor() {
-    super("ANTHROPIC_API_KEY is not set in apps/server/.env");
+    super("GROQ_API_KEY is not set in apps/server/.env");
     this.name = "MissingApiKeyError";
   }
 }
@@ -21,5 +21,16 @@ export class LlmValidationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "LlmValidationError";
+  }
+}
+
+/** Non-2xx from the LLM provider. Carries no response body (it may echo prompt content). */
+export class LlmHttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly retryAfterSeconds?: number,
+  ) {
+    super(`LLM provider returned HTTP ${status}`);
+    this.name = "LlmHttpError";
   }
 }

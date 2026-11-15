@@ -8,8 +8,8 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | Milestone | Branch | Tasks done | Audit |
 |---|---|---|---|
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
-| M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live key) | [M1](audit/M1.md) |
-| M2 Extraction | `m2-extraction` | 0/14 | [M2](audit/M2.md) |
+| M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live Groq check) | [M1](audit/M1.md) |
+| M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 0/13 | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
@@ -19,8 +19,8 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 ## Owner-blocked inputs
 | ID | Input | Blocks | Status |
 |---|---|---|---|
-| B-01 | Real `ANTHROPIC_API_KEY` (placeholder in `.env` for now; resume in gitignored `assets/`) | M1-04 live check, M3 | todo |
-| B-02 | Real resume PDF in gitignored `assets/` | M1-04 live check | todo |
+| B-01 | `GROQ_API_KEY` in `apps/server/.env` (D-029). **Supplied 2026-11-15**; resume in gitignored `assets/` | M1-04 live check, M3 eval | done (key present; live call not yet run) |
+| B-02 | Real resume PDF in gitignored `assets/` | M1-04 live check | done (2 PDFs present) |
 | B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | todo |
 | B-04 | Answers for seeded keys | M3 manual runs | todo |
 | B-05 | Token cap default values (tune after first measured runs) | M3-05 | todo |
@@ -39,7 +39,7 @@ Goal: `pnpm dev` runs both apps and the panel shows server status. (Spec §16)
 | M0-05 | Panel: token entry (stored in `chrome.storage`), server status indicator | §11 | | done | `server-status.test.ts` (3 tests); real Chromium run of built extension: no token / bad token / good token show "Paste the server token…" / "Token rejected…" / "Server connected" |
 | M0-06 | ESLint + Prettier, Vitest, root scripts (`dev`, `dev:ext`, `dev:server`, `build`, `test`, `test:e2e`, `eval`, `lint`, `typecheck`, `db:migrate`) | CLAUDE.md | | done | All scripts in root `package.json`; `scripts/not-yet.mjs` placeholders for `test:e2e` (M3-11), `eval` (M3-12), `db:migrate` (M1-01); lint, typecheck, test, build green |
 | M0-07 | CI workflow: lint + typecheck + unit tests | §16 | | done | `.github/workflows/ci.yml` (lint, typecheck, test). Not yet run on GitHub (no remote push) |
-| M0-08 | Guard test: assert Anthropic SDK is not imported anywhere under `apps/extension` | §14 | R3 | done | `tests/guards/no-sdk-in-extension.test.ts` (2 tests) |
+| M0-08 | Guard test: assert no LLM SDK/provider is imported anywhere under `apps/extension` | §14 | R3 | done | `tests/guards/no-sdk-in-extension.test.ts` (2 tests) |
 
 ## M1 — Profile + answer bank
 Goal: uploading a resume yields an editable profile that round-trips through SQLite.
@@ -49,7 +49,7 @@ Goal: uploading a resume yields an editable profile that round-trips through SQL
 | M1-01 | Drizzle schema + migrations: `profile`, `answers`, `mapping_cache`, `corrections`, `applications`, `settings`; `pnpm db:migrate` | §5.6 | | done | `apps/server/src/db/{schema,client,repos,seed}.ts`, migration `drizzle/0000_*.sql`; `pnpm db:migrate`; test: in-memory and on-disk DBs have the same 7 tables (+`llm_usage`, D-021) |
 | M1-02 | `/settings` GET/PUT with defaults and zod validation; persists across restart | §13 | F13 | done | `routes/settings.ts`; `m1.test.ts`: defaults from config model IDs, persists across restart, rejects invalid, backfills new fields |
 | M1-03 | `/profile` GET/PUT; round-trip test against SQLite | §13 | F1 | done | `routes/profile.ts`; `m1.test.ts`: parse → edit → restart → read equals edited profile (on-disk SQLite) |
-| M1-04 | `/profile/parse`: multipart PDF → Claude document block → Profile via tool-use + zod (retry once); store resume file, sha256 | §7.2, §13 | F1, R3 | doing | Code + tests done against a stubbed LLM (415 on non-PDF, no LLM call, validation, nothing stored on failure). **Live parse not verified**: placeholder key gives `502 llm_error` (Anthropic 401), as designed. Blocked on B-01 for the real check |
+| M1-04 | `/profile/parse`: multipart PDF → locally extracted text (unpdf) → Groq forced tool call → Profile via tool-use + zod (retry once); store resume file, sha256 | §7.2, §13 | F1, R3 | doing | Code + tests done against a stubbed LLM (415 on non-PDF, no LLM call, validation, nothing stored on failure). **Live parse not verified**: placeholder key gives `502 llm_error` (Anthropic 401), as designed. Blocked on B-01 for the real check |
 | M1-05 | `/profile/resume` serves resume bytes | §13 | | done | `GET /profile/resume`; test: byte-identical PDF; path-traversal tests (client `resumeFile` ignored on PUT; escaping stored path → 404) |
 | M1-06 | `/answers` CRUD + first-run seed of §5.2 keys (empty values) | §5.2 | F2 | done | `routes/answers.ts`; tests: 15 SPEC keys seeded empty once, no dupes on restart, CRUD, 409 duplicate, 404, 400; deleted seeds stay deleted |
 | M1-07 | LLM client wrapper: model IDs from config, zod-validate + one retry, token accounting, **cap enforcement** (per-app + per-day) with typed error | §7.2, §7.6 | R6, F13 | done | `llm/client.ts`; `client.test.ts` (7): forced tool, usage recorded, retry once with error appended, typed give-up, missing key, daily cap, per-app cap, cap re-checked before retry |
@@ -62,20 +62,20 @@ Goal: extractor ≥95% label accuracy on the mixed fixture set, all signals capt
 
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M2-01 | `messaging.ts` typed contracts (scan, fill, progress, errors) | CLAUDE.md | | todo | |
-| M2-02 | On-demand injection via `activeTab` + `scripting` into all frames; background aggregates by `frameId` | §6.1, §14 | D-008 | todo | |
-| M2-03 | DOM walker: open shadow roots, candidate selectors, visibility filter (file inputs exempt) | §6.1 | F3 | todo | |
-| M2-04 | Grouping: radios by name/radiogroup, checkbox groups | §6.1 | | todo | |
-| M2-05 | Label resolver (8-step chain) + normalization + required detection | §6.2 | | todo | |
-| M2-06 | Signal collection: name, id, placeholder, autocomplete, allow-listed aria, section heading, helper text (all truncated) | §6.2.1 | F4 | todo | |
-| M2-07 | Option extraction (select, radio, checkbox group); lazy options for comboboxes | §6.3 | | todo | |
-| M2-08 | Signature hashing (include `autocomplete` + `name` per D-014) | §5.3 | | todo | |
-| M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | todo | |
-| M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | todo | |
-| M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | todo | |
-| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | blocked | |
-| M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | todo | |
-| M2-14 | Flag closed shadow roots and uninjectable cross-origin iframes as "manual" | §18 | | todo | |
+| M2-01 | `messaging.ts` typed contracts (scan, fill, progress, errors) | CLAUDE.md | | done | `src/messaging.ts`: zod-typed scan request/response, frame request/response; responses validated by the receiver (`scan-background.test.ts`, `ScanTab`) |
+| M2-02 | On-demand injection via `activeTab` + `scripting` into all frames; background aggregates by `frameId` | §6.1, §14 | D-008 | done | `entrypoints/content.ts` (runtime-registered, idempotent), `src/scan-background.ts`; built manifest has no `content_scripts` and no extra hosts (`tests/guards/manifest.test.ts`); real-extension E2E: iframe-embed scanned across 3 frames (cross-origin + srcdoc) with unique ids; re-scan idempotent. **activeTab behavior for cross-origin frames is unverified** (E2E build uses `<all_urls>`, see audit) |
+| M2-03 | DOM walker: open shadow roots, candidate selectors, visibility filter (file inputs exempt) | §6.1 | F3 | done | `extract/walker.ts`, `visibility.ts`; `scan.test.ts` (visibility, shadow, popups, button triggers); fixtures `visibility-traps`, `shadow-dom`, `react-widgets`, `workday-style` |
+| M2-04 | Grouping: radios by name/radiogroup, checkbox groups | §6.1 | | done | `extract/build.ts` grouping; tests: same-name radios, checkboxes, fieldset heuristic, separate forms; fixtures `plain-html`, `lever-style` |
+| M2-05 | Label resolver (8-step chain) + normalization + required detection | §6.2 | | done | `extract/label.ts` 8-step chain + `text.ts` normalization; `scan.test.ts` per step; `weak-labels` fixture |
+| M2-06 | Signal collection: name, id, placeholder, autocomplete, allow-listed aria, section heading, helper text (all truncated) | §6.2.1 | F4 | done | name, id, placeholder→hint, autocomplete, allow-listed aria, section (heading/legend), helper; `scan.test.ts` signals; no free-form attributes or HTML (tests) |
+| M2-07 | Option extraction (select, radio, checkbox group); lazy options for comboboxes | §6.3 | | done | select/datalist/ARIA listbox/radio/checkbox options; lazy combobox options left undefined; placeholder options skipped |
+| M2-08 | Signature hashing (include `autocomplete` + `name` per D-014) | §5.3 | | done | `extract/signature.ts` (D-014): stable across option order/case/punctuation/digits in names; `text.test.ts` |
+| M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | done | `extract/registry.ts`: WeakRef map with group members; ids `f<frameId>_<n>`; scan is read-only (test) |
+| M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | done | `jd/scrape.ts`: JSON-LD JobPosting → JD heading → largest block; ~6k cap; company/role from og/JSON-LD/title with heading tie-break; `scrape.test.ts`; fixtures assert title/company/description |
+| M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | done | `ScanTab.tsx`: Scan/Re-scan, job summary, counts, warnings, field list; works without a server. E2E check of the rendered tab |
+| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | doing | 10 **synthetic** fixtures + `expected.json` (71 fields) in `tests/fixtures/` stand in until B-03. Real saved pages still to be supplied (LinkedIn/Naukri into gitignored `tests/fixtures/private/`); scrub script not written yet |
+| M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | done | `pnpm test:e2e`: real Chromium, real extractor in every frame: **71/71 labels (100%), 71/71 full fields, 0 extras** over 10 synthetic fixtures; scorer unit-tested (`tests/lib/score.test.ts`). Gate is on synthetic data, see audit |
+| M2-14 | Read closed shadow roots where possible; flag unreadable shadow hosts and unreachable frames as "manual" | §18 | | done | Closed shadow roots read via `chrome.dom.openOrClosedShadowRoot` in the extension and flagged (count + warning) when unreadable; unreachable frames and no-permission cases produce warnings/errors (`aggregate`, `classifyInjectionError` tests; E2E `closed-shadow`) |
 
 ## M3 — Mapping + fill (MVP)
 Goal: ≥90% correct fill on mixed set with generic engine only; no Submit click possible; values survive blur.

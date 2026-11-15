@@ -1,0 +1,20 @@
+{
+  "description": "Greenhouse-style hosted board: div.field > label + input, custom questions as selects, EEO section, hidden file input behind Attach button",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "First Name", "type": "text", "required": true, "autocomplete": "given-name", "section": "Submit your application" },
+    { "label": "Last Name", "type": "text", "required": true, "autocomplete": "family-name" },
+    { "label": "Email", "type": "text", "required": true, "autocomplete": "email" },
+    { "label": "Phone", "type": "text", "required": false, "autocomplete": "tel" },
+    { "label": "Resume/CV", "type": "file", "required": true },
+    { "label": "Cover Letter", "type": "textarea" },
+    { "label": "LinkedIn Profile", "type": "text" },
+    { "label": "Are you legally authorized to work in the United States?", "type": "select", "required": true, "options": ["Yes", "No"] },
+    { "label": "Will you now or in the future require sponsorship for employment visa status?", "type": "select", "required": true, "options": ["Yes", "No"] },
+    { "label": "How did you hear about this job?", "type": "text" },
+    { "label": "Gender", "type": "select", "options": ["Male", "Female", "Decline To Self Identify"], "section": "Voluntary Self-Identification" },
+    { "label": "Veteran Status", "type": "select", "options": ["I am not a protected veteran", "I identify as one or more of the classifications of protected veteran", "I don't wish to answer"] },
+    { "label": "Disability Status", "type": "select", "options": ["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"] }
+  ],
+  "job": { "company": "Initech", "title": "Staff Data Engineer", "descriptionIncludes": "Own our data platform" }
+}

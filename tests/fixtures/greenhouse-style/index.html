@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><title>Job Application for Staff Data Engineer at Initech</title>
+<meta property="og:site_name" content="Initech"><style>.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}</style></head><body>
+<div id="main"><h1 class="app-title">Staff Data Engineer</h1>
+<div id="content"><h2>About the role</h2><p>Own our data platform. You will design pipelines, mentor engineers and partner with analytics. Strong SQL, Python and distributed systems experience required.</p></div>
+<div id="application"><form id="application_form">
+  <h3>Submit your application</h3>
+  <div class="field"><label for="first_name">First Name <span class="asterisk">*</span></label><input id="first_name" name="job_application[first_name]" type="text" autocomplete="given-name" aria-required="true"></div>
+  <div class="field"><label for="last_name">Last Name <span class="asterisk">*</span></label><input id="last_name" name="job_application[last_name]" type="text" autocomplete="family-name" aria-required="true"></div>
+  <div class="field"><label for="email">Email <span class="asterisk">*</span></label><input id="email" name="job_application[email]" type="text" autocomplete="email" aria-required="true"></div>
+  <div class="field"><label for="phone">Phone</label><input id="phone" name="job_application[phone]" type="text" autocomplete="tel"></div>
+  <div id="resume_fieldset" class="field"><label for="resume_file">Resume/CV <span class="asterisk">*</span></label>
+    <button type="button" class="attach">Attach</button><input id="resume_file" name="job_application[resume]" type="file" style="display:none"></div>
+  <div class="field"><label for="cover_text">Cover Letter</label><textarea id="cover_text" name="job_application[cover_letter_text]"></textarea></div>
+  <div class="field"><label for="job_application_answers_attributes_0_text_value">LinkedIn Profile</label><input id="job_application_answers_attributes_0_text_value" name="job_application[answers_attributes][0][text_value]" type="text"></div>
+  <div class="field"><label for="question_1">Are you legally authorized to work in the United States? <span class="asterisk">*</span></label>
+    <select id="question_1" name="job_application[answers_attributes][1][boolean_value]" aria-required="true"><option value="">Please select</option><option value="1">Yes</option><option value="0">No</option></select></div>
+  <div class="field"><label for="question_2">Will you now or in the future require sponsorship for employment visa status? <span class="asterisk">*</span></label>
+    <select id="question_2" name="job_application[answers_attributes][2][boolean_value]" aria-required="true"><option value="">Please select</option><option value="1">Yes</option><option value="0">No</option></select></div>
+  <div class="field"><label for="question_3">How did you hear about this job?</label><input id="question_3" name="job_application[answers_attributes][3][text_value]" type="text"></div>
+  <h3>Voluntary Self-Identification</h3>
+  <p>For government reporting purposes, we ask candidates to respond to the below self-identification survey.</p>
+  <div class="field"><label for="gender">Gender</label><select id="gender" name="job_application[gender]"><option value="">Please select</option><option value="1">Male</option><option value="2">Female</option><option value="3">Decline To Self Identify</option></select></div>
+  <div class="field"><label for="veteran_status">Veteran Status</label><select id="veteran_status" name="job_application[veteran_status]"><option value="">Please select</option><option value="1">I am not a protected veteran</option><option value="2">I identify as one or more of the classifications of protected veteran</option><option value="3">I don't wish to answer</option></select></div>
+  <div class="field"><label for="disability_status">Disability Status</label><select id="disability_status" name="job_application[disability_status]"><option value="">Please select</option><option value="1">Yes, I have a disability, or have had one in the past</option><option value="2">No, I do not have a disability and have not had one in the past</option><option value="3">I do not want to answer</option></select></div>
+  <input type="submit" value="Submit Application" id="submit_app">
+</form></div></div></body></html>

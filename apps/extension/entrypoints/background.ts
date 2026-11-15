@@ -1,4 +1,8 @@
+import { registerScanHandler } from "../src/scan-background";
+
 export default defineBackground(() => {
+  registerScanHandler();
+
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
   chrome.commands.onCommand.addListener((command, tab) => {

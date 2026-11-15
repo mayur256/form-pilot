@@ -22,7 +22,9 @@ describe("rule 3: no Anthropic SDK or API key in the extension", () => {
         (f) => /\.(ts|tsx|js|mjs|json|html)$/.test(f) && !f.endsWith("no-sdk-in-extension.test.ts"),
       )
       .filter((f) =>
-        /@anthropic-ai\/sdk|ANTHROPIC_API_KEY|api\.anthropic\.com/.test(readFileSync(f, "utf8")),
+        /@anthropic-ai\/sdk|ANTHROPIC_API_KEY|GROQ_API_KEY|api\.anthropic\.com|api\.groq\.com|groq-sdk/.test(
+          readFileSync(f, "utf8"),
+        ),
       );
     expect(offenders).toEqual([]);
   });

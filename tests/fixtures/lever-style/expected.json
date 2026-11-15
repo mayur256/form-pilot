@@ -1,0 +1,16 @@
+{
+  "description": "Lever-style: every field wrapped in a label with a div.application-label; radio/checkbox lists nested inside the question label",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "Resume/CV", "type": "file", "required": true },
+    { "label": "Full name", "type": "text", "required": true },
+    { "label": "Email", "type": "email", "required": true },
+    { "label": "Phone", "type": "text", "required": false },
+    { "label": "Current company", "type": "text" },
+    { "label": "LinkedIn URL", "type": "text" },
+    { "label": "Are you willing to relocate?", "type": "radio", "required": true, "options": ["Yes", "No"] },
+    { "label": "Which of these do you have experience with?", "type": "checkbox_group", "options": ["Kafka", "Postgres"] },
+    { "label": "Additional information", "type": "textarea", "hint": "Add a cover letter or anything else you want to share" }
+  ],
+  "job": { "title": "Senior Backend Engineer", "company": "Hooli", "descriptionIncludes": "Build and scale backend services" }
+}

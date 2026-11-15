@@ -4,6 +4,7 @@ import { join, resolve, sep } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { ProfileContentSchema, defaultSettings, type Profile } from "@job-autofill/shared";
 import { getProfile, getSettings, saveProfile } from "../db/repos";
+import { extractResumeText } from "../llm/pdf-text";
 import { PROFILE_PARSE_SYSTEM, PROFILE_PARSE_USER } from "../llm/prompts";
 import { SUBMIT_PROFILE_TOOL } from "../llm/tools";
 import type { Deps } from "../app";
@@ -40,21 +41,28 @@ export function profileRoutes(app: FastifyInstance, { config, db, llm }: Deps): 
       return reply.code(415).send({ error: "not_a_pdf" });
     }
     const sha256 = createHash("sha256").update(bytes).digest("hex");
+
+    // Frugal: re-uploading the resume that is already parsed costs no tokens unless forced.
+    const existing = getProfile(db);
+    const force = (req.query as { force?: string }).force === "1";
+    if (existing?.resumeFile.sha256 === sha256 && !force) return existing;
+
+    const text = await extractResumeText(bytes);
+    if (!text) {
+      return reply.code(422).send({
+        error: "no_text_in_pdf",
+        message: "This PDF has no selectable text (scanned image?). Export a text PDF.",
+      });
+    }
     const settings = getSettings(db, defaultSettings(config.models));
 
     const { data, tokensIn, tokensOut } = await llm.callTool({
       purpose: "profile_parse",
       model: settings.mappingModel,
       system: PROFILE_PARSE_SYSTEM,
-      content: [
-        {
-          type: "document",
-          source: { type: "base64", media_type: "application/pdf", data: bytes.toString("base64") },
-        },
-        { type: "text", text: PROFILE_PARSE_USER },
-      ],
+      user: `${PROFILE_PARSE_USER}\n\n--- RESUME TEXT ---\n${text}`,
       tool: SUBMIT_PROFILE_TOOL,
-      maxTokens: 4096,
+      maxTokens: 3000,
       temperature: 0,
     });
 

@@ -47,7 +47,7 @@ An LLM-powered browser extension that reads job application forms on any website
                  └─ SQLite (profile, answers, mapping cache, application log)
                                  │
                                  ▼
-                         Anthropic API (key lives only here)
+                         Groq API (key lives only here; D-029)
 ```
 
 **Why this split:** the extension operates inside the user's logged-in browser (works on any site, low bot-detection risk, user can watch). The local server holds the API key and personal data so neither is exposed in extension storage, and it becomes the backend for the future dashboard.
@@ -213,8 +213,8 @@ Settings = {
 
 ### 6.1 Discovery
 - Content script registered with `all_frames: true` and `match_about_blank: true`. Each frame extracts independently; background aggregates by `frameId`.
-- Walk the DOM **including open shadow roots** (recursive `element.shadowRoot`).
-- Candidate selectors: `input` (excluding `hidden`, `submit`, `button`, `image`, `reset`), `select`, `textarea`, `[contenteditable="true"]`, `[role="combobox"]`, `[role="listbox"]`, `[role="radiogroup"]`, `[role="checkbox"]`, `[role="textbox"]`.
+- Walk the DOM **including shadow roots** (recursive). Closed shadow roots are read too, via `chrome.dom.openOrClosedShadowRoot` (available to extension content scripts); where that API is unavailable they are flagged for manual entry.
+- Candidate selectors: `input` (excluding `hidden`, `submit`, `button`, `image`, `reset`), `select`, `textarea`, `[contenteditable="true"]`, `[role="combobox"]`, `[role="listbox"]`, `[role="radiogroup"]`, `[role="checkbox"]`, `[role="textbox"]`, and dropdown triggers that are plain buttons (`button[aria-haspopup="listbox"]`, as Workday uses). A `[role="listbox"]` that a combobox controls via `aria-controls`/`aria-owns` is its popup, not a field; a `[role="radiogroup"]` wrapping native radios is the same field as those radios. Password inputs and disabled controls are never extracted.
 - Skip invisible elements (zero size, `display:none`, `visibility:hidden`, `aria-hidden="true"` ancestors), except file inputs, which are often visually hidden behind a styled button.
 - Group radios by `name` (or by `role="radiogroup"`) into one record; group same-name checkboxes into `checkbox_group`.
 
@@ -239,7 +239,7 @@ The label is one signal among many. For every field the extractor also captures,
 - ARIA comboboxes / custom dropdowns: options often render only on open. The extractor records the field with `options: undefined`; the adapter or filler opens it lazily at fill time (see §8.3). Adapters may pre-open to collect options where cheap.
 
 ### 6.4 Element registry
-Keep a `Map<fieldId, WeakRef<Element>>` in the content script. Field IDs are per-scan; re-scan on step change. Never send selectors or HTML to the server.
+Keep a `Map<fieldId, WeakRef<Element>>` in the content script. Field IDs are per-scan, formatted `f<frameId>_<n>` so they are unique across frames; re-scan on step change. For radio and checkbox groups the registry also keeps the member elements, aligned with `options`. Never send selectors or HTML to the server.
 
 ### 6.5 Job description scraping
 Heuristics, in order: ATS adapter selector → element containing headings like "Job Description", "About the role", "Responsibilities" → largest text block on the page not inside the form. Truncate to ~6,000 characters. Also capture page title, company name (from `og:site_name`, title, or adapter), and role title.
@@ -417,7 +417,7 @@ All routes require header `X-Autofill-Token` (random secret generated on first s
 ---
 
 ## 14. Security and privacy
-- `ANTHROPIC_API_KEY` lives only in `apps/server/.env`; never in extension code or storage.
+- `GROQ_API_KEY` (D-029) lives only in `apps/server/.env`; never in extension code or storage.
 - Personal data stays in local SQLite. `.env`, `*.db`, and `data/` are gitignored. Test fixtures must contain no real personal data — use a fake profile (`tests/fixtures/profile.fake.json`).
 - Extension permissions kept minimal: `activeTab`, `scripting`, `sidePanel`, `storage`, host permission for `http://127.0.0.1/*`. Content script injected on demand (via `activeTab` + `scripting`) rather than on `<all_urls>` at load, where possible.
 - Don't log full field values at info level; log counts and signatures.
@@ -469,7 +469,7 @@ Playwright batch runner (still stops before submit).
 ## 17. Environment
 `apps/server/.env.example`:
 ```
-ANTHROPIC_API_KEY=
+GROQ_API_KEY=
 MAPPING_MODEL=claude-haiku-5-5
 WRITING_MODEL=claude-sonnet-5-5
 PORT=4317
@@ -485,7 +485,7 @@ Forms the DOM extractor cannot parse (canvas-rendered, closed shadow roots) are 
 ## 18.1 Known hard cases (track as issues)
 - Workday: heavy custom widgets, per-tenant variation, account creation per company.
 - Forms that validate on keystroke and reset values set programmatically.
-- Closed shadow roots (cannot be read — flag for manual).
+- Closed shadow roots: readable in the extension via `chrome.dom.openOrClosedShadowRoot`; unreadable (flagged manual) in a plain page context, covered by the `closed-shadow` fixture in both modes.
 - Cross-origin iframes where the content script isn't injected (ensure `all_frames` + host permission on the iframe origin via `activeTab` grant).
 - Questions with ambiguous intent ("Are you comfortable with the location?") — prefer null + note over guessing.
 - Salary fields with currency/period ambiguity (CTC per annum vs monthly).

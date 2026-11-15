@@ -28,6 +28,23 @@ async function parseResume(app: Awaited<ReturnType<typeof makeApp>>["app"]) {
 }
 
 describe("profile", () => {
+  it("re-uploading the same resume costs no LLM call unless forced", async () => {
+    let calls = 0;
+    const llm = {
+      async callTool<T>() {
+        calls++;
+        return { data: fakeProfile as unknown as T, tokensIn: 1, tokensOut: 1 };
+      },
+    };
+    const { app } = await makeApp({ llm });
+    expect((await parseResume(app)).statusCode).toBe(200);
+    expect((await parseResume(app)).statusCode).toBe(200);
+    expect(calls).toBe(1);
+    const { payload, headers } = multipartPdf(fakeResumePdf);
+    await app.inject({ method: "POST", url: "/profile/parse?force=1", payload, headers });
+    expect(calls).toBe(2);
+  });
+
   it("404s before any resume and refuses edits without one", async () => {
     const { app } = await makeApp();
     expect((await app.inject({ url: "/profile", headers: authHeaders })).statusCode).toBe(404);

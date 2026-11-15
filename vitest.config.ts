@@ -8,6 +8,6 @@ export default defineConfig({
       "apps/*/entrypoints/**/*.test.ts",
       "tests/**/*.test.ts",
     ],
-    exclude: ["**/node_modules/**", "**/.output/**", "**/.wxt/**", "tests/e2e/**"],
+    exclude: ["**/node_modules/**", "**/.output*/**", "**/.wxt/**", "tests/e2e/**"],
   },
 });

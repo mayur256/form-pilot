@@ -13,7 +13,7 @@ Chrome MV3 extension + local Fastify server. Reads job application forms on **an
 |---|---|
 | R1 | Never auto-submit. No clicks on `/submit\|apply\|send application/i`. Guard in `apps/extension/src/fill/` with a test. |
 | R2 | Never fabricate user data. Unknown → `null` + `note`. Option fields use an exact provided option. |
-| R3 | API key only in `apps/server/.env`. No Anthropic SDK in the extension. |
+| R3 | API key only in `apps/server/.env`. No LLM SDK or provider calls in the extension. |
 | R4 | No raw HTML to the LLM. Only compact `FieldRecord`s. |
 | R5 | No real personal data in the repo. Never commit `.env`, `*.db`, `data/`. |
 | R6 | Model IDs come from config/env only. |
@@ -52,7 +52,7 @@ Measured on the **mixed fixture set** (D-004): extractor ≥95% label accuracy (
 ## 6. Dependencies on the owner
 | Need | Needed by | Notes |
 |---|---|---|
-| `ANTHROPIC_API_KEY` in `apps/server/.env` | M1 (resume parse) | Never committed |
+| `GROQ_API_KEY` in `apps/server/.env` | M1 (resume parse) | Never committed |
 | Real resume PDF | M1 | Stays local under `data/`; fake profile used in repo |
 | 10–15 saved real forms (Save Page As → complete) | M2 | Custom careers pages, embedded Greenhouse/Lever iframes, Workday flow, Naukri, LinkedIn Easy Apply, 2+ plain HTML. Logged-in pages carry PII: scrub before commit. LinkedIn/Naukri fixtures go in gitignored `tests/fixtures/private/` (D-016) |
 | Real answers for seeded keys | M3 e2e / manual use | Local only |

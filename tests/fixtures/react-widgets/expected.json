@@ -1,0 +1,13 @@
+{
+  "description": "React-style custom widgets: ARIA comboboxes (options lazy and rendered), radiogroup/checkbox roles, contenteditable, date inputs, popup listbox that must not be a field",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "Country", "type": "combobox", "section": "Your details" },
+    { "label": "Top skills", "type": "combobox", "options": ["Figma", "Prototyping", "User research"] },
+    { "label": "Do you need an accommodation?", "type": "radio", "options": ["Yes", "No"] },
+    { "label": "Send me updates about future roles", "type": "checkbox" },
+    { "label": "Earliest start date", "type": "date" },
+    { "label": "Date of birth", "type": "text", "hint": "MM/DD/YYYY", "helper": "Format MM/DD/YYYY" },
+    { "label": "Why do you want to work here?", "type": "richtext" }
+  ]
+}

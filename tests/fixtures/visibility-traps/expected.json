@@ -1,0 +1,10 @@
+{
+  "description": "Things that must not be extracted (hidden step, aria-hidden modal, password, disabled, invisible, zero-size) and things that must (opacity-0 radios with visible styled labels, display:none file input)",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "Name", "type": "text" },
+    { "label": "Employment type", "type": "radio", "options": ["Full-time", "Contract"] },
+    { "label": "Portfolio PDF", "type": "file" }
+  ],
+  "absent": ["Salary", "Hidden by modal", "Create a password", "Locked", "Invisible", "Zero size"]
+}

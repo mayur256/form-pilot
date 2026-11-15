@@ -1,0 +1,13 @@
+{
+  "description": "A component with a CLOSED shadow root. A plain page script can't read it (flagged for manual entry); the extension can, via chrome.dom.openOrClosedShadowRoot",
+  "origin": "synthetic",
+  "fields": [{ "label": "Full name", "type": "text" }],
+  "unreadableShadowHosts": 1,
+  "extension": {
+    "fields": [
+      { "label": "Full name", "type": "text" },
+      { "label": "Security question answer", "type": "text" }
+    ],
+    "unreadableShadowHosts": 0
+  }
+}

@@ -212,10 +212,20 @@ export function defaultSettings(models: { mapping: string; writing: string }): S
     useCache: true,
     maxFreeTextWords: 150,
     fillEEO: "decline",
-    maxTokensPerApplication: 100_000,
-    maxTokensPerDay: 1_000_000,
+    maxTokensPerApplication: 30_000,
+    maxTokensPerDay: 100_000,
   };
 }
+
+// ── Job info (SPEC §6.5): scraped from the page, sent with /map ───────────────
+export const JobInfoSchema = z.object({
+  url: z.string(),
+  title: z.string().optional(),
+  company: z.string().optional(),
+  description: z.string().optional(),
+  pageTitle: z.string().optional(),
+});
+export type JobInfo = z.infer<typeof JobInfoSchema>;
 
 // ── Transport ──────────────────────────────────────────────────────────────────
 export const AUTH_HEADER = "X-Autofill-Token";

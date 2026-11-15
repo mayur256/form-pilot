@@ -1,0 +1,104 @@
+import { useState } from "react";
+import { ScanResponseSchema, type ScanResponse } from "../../src/messaging";
+import { Notice, btnCls } from "./ui";
+
+type Ok = Extract<ScanResponse, { ok: true }>;
+
+/** `?tabId=` lets the panel be opened in its own tab for debugging; normally the active tab is scanned. */
+const debugTabId = (): number | undefined => {
+  const v = new URLSearchParams(location.search).get("tabId");
+  return v && /^\d+$/.test(v) ? Number(v) : undefined;
+};
+
+export function ScanTab() {
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<Ok | undefined>();
+  const [error, setError] = useState<string | undefined>();
+
+  const scan = async () => {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const tabId = debugTabId();
+      const raw: unknown = await chrome.runtime.sendMessage({
+        type: "scan",
+        ...(tabId !== undefined ? { tabId } : {}),
+      });
+      const parsed = ScanResponseSchema.safeParse(raw);
+      if (!parsed.success) throw new Error("Unexpected response from the background worker.");
+      if (parsed.data.ok) setResult(parsed.data);
+      else {
+        setResult(undefined);
+        setError(parsed.data.message);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Scan failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3">
+      <button type="button" className={btnCls} disabled={busy} onClick={() => void scan()}>
+        {result ? "Re-scan" : "Scan page"}
+      </button>
+      {busy && <p aria-live="polite">Scanning…</p>}
+      {error && <Notice kind="error">{error}</Notice>}
+
+      {result && (
+        <>
+          <section aria-label="Job" className="rounded border border-neutral-200 p-2">
+            <p className="font-semibold">{result.job.title ?? "(no job title found)"}</p>
+            <p className="text-neutral-600">
+              {result.job.company ?? "(no company found)"} ·{" "}
+              {result.job.description
+                ? `${result.job.description.length} chars of description`
+                : "no description found"}
+            </p>
+          </section>
+
+          <p aria-live="polite">
+            {result.fields.length} field{result.fields.length === 1 ? "" : "s"} in{" "}
+            {result.frames.length} frame
+            {result.frames.length === 1 ? "" : "s"}
+          </p>
+          {result.warnings.map((w) => (
+            <Notice key={w} kind="error">
+              {w}
+            </Notice>
+          ))}
+
+          <ol className="space-y-1" aria-label="Fields">
+            {result.fields.map((f) => (
+              <li key={f.id} className="rounded border border-neutral-200 p-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-medium">
+                    {f.label || <em className="text-neutral-500">(no label)</em>}
+                  </span>
+                  {f.required && (
+                    <span className="rounded bg-red-100 px-1 text-red-800">required</span>
+                  )}
+                  <span className="rounded bg-neutral-100 px-1 text-neutral-700">{f.type}</span>
+                  {f.frameId !== 0 && (
+                    <span className="rounded bg-neutral-100 px-1 text-neutral-700">
+                      frame {f.frameId}
+                    </span>
+                  )}
+                </div>
+                {f.section && <p className="text-neutral-500">{f.section}</p>}
+                {f.options && (
+                  <p className="text-neutral-600">
+                    {f.options.length} option{f.options.length === 1 ? "" : "s"}:{" "}
+                    {f.options.slice(0, 4).join(", ")}
+                    {f.options.length > 4 ? "…" : ""}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </div>
+  );
+}

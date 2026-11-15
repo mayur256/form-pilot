@@ -1,0 +1,11 @@
+{
+  "description": "Component-library form: nested open shadow roots where label and input live inside the shadow tree; fields must come out in document order",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "First name", "type": "text" },
+    { "label": "Email address", "type": "email", "required": true, "section": "Contact" },
+    { "label": "City", "type": "text" },
+    { "label": "Work mode", "type": "select", "options": ["Remote", "Hybrid", "Onsite"] },
+    { "label": "Notes", "type": "textarea" }
+  ]
+}
