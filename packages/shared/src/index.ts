@@ -168,6 +168,8 @@ export const FillDecisionSchema = z.object({
   source: FillSourceSchema,
   sourceRef: z.string().optional(),
   note: z.string().optional(),
+  /** Server-computed: legal/negotiating weight. Always amber, needs explicit confirmation (D-010). */
+  sensitive: z.boolean().optional(),
 });
 export type FillDecision = z.infer<typeof FillDecisionSchema>;
 
@@ -178,6 +180,20 @@ export const FillPlanSchema = z.object({
   tokensOut: z.number().int().nonnegative(),
 });
 export type FillPlan = z.infer<typeof FillPlanSchema>;
+
+/** Fields whose label/name/section mark them as sensitive or EEO, whatever the model says (SPEC §8.7). */
+const EEO_RE =
+  /\b(gender|sex\b|race|racial|ethnic\w*|veteran|disabilit\w*|sexual orientation|transgender|hispanic|latino|pronouns?)\b/i;
+const SENSITIVE_RE =
+  /authori[sz]ed to work|work (authori[sz]ation|permit|status)|right to work|legally (eligible|authori[sz]ed)|\bvisa\b|sponsor|\bsalary\b|\bctc\b|compensation|pay expectation|expected pay|remuneration|notice period|serving notice/i;
+type FieldText = { label: string; name?: string | undefined; section?: string | undefined };
+const textOf = (f: FieldText) => `${f.label} ${f.name ?? ""} ${f.section ?? ""}`;
+export function isEeoField(f: FieldText): boolean {
+  return EEO_RE.test(textOf(f));
+}
+export function isSensitiveField(f: FieldText): boolean {
+  return isEeoField(f) || SENSITIVE_RE.test(textOf(f));
+}
 
 // ── Settings (SPEC §5.5) ───────────────────────────────────────────────────────
 export const SettingsSchema = z.object({
@@ -226,6 +242,19 @@ export const JobInfoSchema = z.object({
   pageTitle: z.string().optional(),
 });
 export type JobInfo = z.infer<typeof JobInfoSchema>;
+
+// ── /map transport (SPEC §7.1) ─────────────────────────────────────────────────
+export const MapRequestSchema = z.object({
+  job: JobInfoSchema,
+  fields: z.array(FieldRecordSchema).max(300),
+  /** Reuse across re-scans of the same page so the per-application cap accumulates. */
+  applicationId: z.number().int().positive().optional(),
+  /** When false (default) fields that already hold a value are left out of the plan to save tokens. */
+  overwrite: z.boolean().default(false),
+});
+export type MapRequest = z.infer<typeof MapRequestSchema>;
+export const MapResponseSchema = FillPlanSchema.extend({ applicationId: z.number().int() });
+export type MapResponse = z.infer<typeof MapResponseSchema>;
 
 // ── Transport ──────────────────────────────────────────────────────────────────
 export const AUTH_HEADER = "X-Autofill-Token";

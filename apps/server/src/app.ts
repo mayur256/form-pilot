@@ -7,6 +7,7 @@ import type { Db } from "./db/client";
 import { CapExceededError, LlmHttpError, LlmValidationError, MissingApiKeyError } from "./errors";
 import type { LlmClient } from "./llm/client";
 import { answersRoutes } from "./routes/answers";
+import { mapRoutes } from "./routes/map";
 import { MAX_RESUME_BYTES, profileRoutes } from "./routes/profile";
 import { settingsRoutes } from "./routes/settings";
 import { tokensMatch } from "./token";
@@ -93,6 +94,7 @@ export async function buildApp({
   settingsRoutes(app, deps);
   answersRoutes(app, deps);
   profileRoutes(app, deps);
+  mapRoutes(app, deps);
 
   return app;
 }
