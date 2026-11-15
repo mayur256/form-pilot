@@ -11,7 +11,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
-| M4 Hard widgets + multi-step | `m4-widgets-steps` | 6/8 | [M4](audit/M4.md) |
+| M4 Hard widgets + multi-step | `m4-widgets-steps` | 7/8 (M4-08 awaiting real fixtures) | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
 | M7 Batch (optional) | `m7-batch` | 0/2 | [M7](audit/M7.md) |
@@ -107,8 +107,8 @@ Goal: Workday fixture flow completable with manual review only; combobox fill+ve
 | M4-04 | Drag-and-drop upload zones | §8.5 | | done | `attachFileOrDrop`: `change` first, then dragenter/dragover/drop only when a hidden input's zone shows no DOM reaction (MutationObserver) so there is no double upload. Unit tests (both zone styles + visible input) and real-Chromium `uploads.spec.ts` (React-dropzone-style and drop-only) |
 | M4-05 | Step watcher: MutationObserver + history patch, 500 ms debounce, "New step detected"; `autoAdvanceSteps` clicks Next/Continue, never Submit | §9 | F9, R1 | done | `steps/watcher.ts` (MutationObserver + history patch + Navigation API/popstate/hashchange, 500 ms debounce, new step = fields replaced, or URL change + field change; one revealed field is not a step; ignores our own highlight styles) → panel banner "New step detected — Fill this step?" (Scan and fill / Scan only / Dismiss). `steps/advance.ts` + `canAdvance` gate: Next/Continue only when every required field is answered+written, nothing failed, amber rows confirmed; submit-type buttons refused; off by default. Unit tests + E2E on a 3-step SPA ending in a real Submit (never clicked). **Found and fixed a misfill bug**: per-scan ids restarted at f0_1 so a stale plan wrote "Jane" into the next step's Phone field; ids now carry a scan epoch (D-035), stale panel auto-run removed, regression tests (mutation-checked) |
 | M4-06 | Login / CAPTCHA / account-creation detection → pause and hand control to user (no evasion) | §1, §18 | R7 | done | `src/blockers.ts` detects visible CAPTCHAs (incl. inside iframes; ignores passive reCAPTCHA badges/hidden plumbing), one password field = login, two/confirm/"create a password" = account creation. Scan carries `blockers`; the panel shows advice, disables Map & fill until the owner ticks "I have handled this" (false alarms). Detect-only: nothing interacts with or solves them. Unit tests + E2E on login/signup/captcha fixtures; **no false alarms on the 13 ordinary fixtures**; `visibility-traps` ("Create a password") correctly pauses as account creation |
-| M4-07 | Triage failing fixtures; add minimal `AtsAdapter` only per documented failure (record in DECISIONS.md) | §10 | D-003 | todo | |
-| M4-08 | Close M4: Workday flow run, combobox success rate, `audit/M4.md`; merge | | | todo | |
+| M4-07 | Triage failing fixtures; add minimal `AtsAdapter` only per documented failure (record in DECISIONS.md) | §10 | D-003 | done | Triage: no fixture fails under the generic engine (13 mixed synthetic fixtures + zoo + Workday-style flow), so **no adapter was added** (D-003). Revisit when real fixtures arrive (B-03) |
+| M4-08 | Close M4: Workday flow run, combobox success rate, `audit/M4.md`; merge | | | blocked | `fixtures/workday-flow` E2E gate passes (5 steps, manual review only, Submit never clicked); combobox 7/7 (100%); `audit/M4.md` filled. **Not closed**: real saved forms (B-03) not yet available; not merged |
 
 ## M5 — Learning + writing
 Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
