@@ -143,3 +143,28 @@ export const FrameFlashRequestSchema = z.object({
 export const FrameClearRequestSchema = z.object({ type: z.literal("frame-clear") });
 export const FrameFillResponseSchema = z.object({ results: z.array(FillResultSchema) });
 export type FrameFillResponse = z.infer<typeof FrameFillResponseSchema>;
+
+// ── two-phase options (SPEC §6.3, §8.3) ───────────────────────────────────────
+export const ReadOptionsRequestSchema = z.object({
+  type: z.literal("read-options"),
+  tabId: z.number().int().optional(),
+  fields: z.array(z.object({ fieldId: z.string(), frameId: z.number().int() })),
+});
+export type ReadOptionsRequest = z.infer<typeof ReadOptionsRequestSchema>;
+
+export const OptionsEntrySchema = z.object({
+  fieldId: z.string(),
+  /** null when the dropdown could not be read (e.g. typeahead-only); the driver still tries at fill time. */
+  options: z.array(z.string()).nullable(),
+});
+export const ReadOptionsResponseSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), options: z.array(OptionsEntrySchema) }),
+  z.object({ ok: z.literal(false), code: ScanErrorCodeSchema, message: z.string() }),
+]);
+export type ReadOptionsResponse = z.infer<typeof ReadOptionsResponseSchema>;
+
+export const FrameReadOptionsRequestSchema = z.object({
+  type: z.literal("frame-read-options"),
+  fieldIds: z.array(z.string()),
+});
+export const FrameReadOptionsResponseSchema = z.object({ options: z.array(OptionsEntrySchema) });

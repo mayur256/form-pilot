@@ -272,3 +272,17 @@ describe("pipeline", () => {
     expect(r.decisions[0]!.value).toBe("Illinois");
   });
 });
+
+describe("long option lists", () => {
+  it("trims the prompt but validates against the full list", async () => {
+    const options = Array.from({ length: 300 }, (_, i) => `Skill ${String(i).padStart(4, "0")}`);
+    const f = field({ label: "Primary skill", type: "combobox", options });
+    const { llm, calls } = scriptedLlm((ids) =>
+      ids.map((id) => ({ fieldId: id, value: "Skill 0250", confidence: 0.9, source: "profile" })),
+    );
+    const r = await buildFillPlan({ ...base, fields: [f], llm });
+    expect(calls[0]!.user).toContain('"optionsTotal":300');
+    expect(calls[0]!.user).not.toContain("Skill 0250");
+    expect(r.decisions[0]!.value).toBe("Skill 0250"); // beyond the trimmed prompt, still a real option
+  });
+});

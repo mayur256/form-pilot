@@ -204,14 +204,15 @@ describe("other widgets", () => {
     expect($<HTMLInputElement>("f").files?.[0]?.name).toBe("Resume.pdf");
   });
 
-  it("flags custom dropdowns as unsupported (M4) instead of guessing", async () => {
+  it("flags a role=combobox it cannot open as failed (red), never guessing", async () => {
     document.body.innerHTML = `<div id="c" role="combobox"></div>`;
     registry.set("f0_1", $("c"));
     const r = await fillItem(
       item({ fieldId: "f0_1", type: "combobox", value: "X", options: ["X"] }),
-      ctx(),
+      ctx({ combo: { sleep: async () => {}, checkSize: false, openWaitMs: 20, settleMs: 0 } }),
     );
-    expect(r.status).toBe("unsupported");
+    expect(r.status).toBe("failed");
+    expect(r.detail).toMatch(/manually/);
     expect($("c").getAttribute("data-job-autofill-highlight")).toBe("red");
   });
 });
@@ -267,5 +268,70 @@ describe("rule 1 end to end: filling a whole form never submits", () => {
       ctx({ sleep: async (ms) => void sleeps.push(ms), jitter: () => 100 }),
     );
     expect(sleeps).toEqual([100]);
+  });
+});
+
+describe("ARIA radio / checkbox widgets and custom dropdowns", () => {
+  it("clicks role=radio members and verifies aria-checked", async () => {
+    document.body.innerHTML = `<div role="radiogroup"><div id="y" role="radio" aria-checked="false" tabindex="0">Yes</div><div id="n" role="radio" aria-checked="false" tabindex="0">No</div></div>`;
+    for (const id of ["y", "n"]) {
+      $(id).addEventListener("click", () => {
+        $("y").setAttribute("aria-checked", String(id === "y"));
+        $("n").setAttribute("aria-checked", String(id === "n"));
+      });
+    }
+    registry.set("f0_1", $("y"), [$("y"), $("n")]);
+    const r = await fillItem(
+      item({ fieldId: "f0_1", type: "radio", value: "No", options: ["Yes", "No"] }),
+      ctx(),
+    );
+    expect(r.status).toBe("filled");
+    expect($("n").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("ticks a role=checkbox", async () => {
+    document.body.innerHTML = `<div id="c" role="checkbox" aria-checked="false" tabindex="0"></div>`;
+    $("c").addEventListener("click", () => $("c").setAttribute("aria-checked", "true"));
+    registry.set("f0_1", $("c"));
+    expect(
+      (await fillItem(item({ fieldId: "f0_1", type: "checkbox", value: true }), ctx())).status,
+    ).toBe("filled");
+  });
+
+  it("drives a custom dropdown through the combobox driver and reports a clear failure otherwise", async () => {
+    document.body.innerHTML = `<button id="t" type="button" aria-haspopup="listbox">Select</button>`;
+    const t = $<HTMLButtonElement>("t");
+    let menu: HTMLElement | undefined;
+    t.addEventListener("click", () => {
+      menu?.remove();
+      menu = document.createElement("ul");
+      menu.setAttribute("role", "listbox");
+      for (const o of ["Mobile", "Home"]) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.textContent = o;
+        li.addEventListener("click", () => {
+          t.textContent = o;
+          menu?.remove();
+        });
+        menu.appendChild(li);
+      }
+      document.body.appendChild(menu);
+    });
+    registry.set("f0_1", t);
+    const combo = { sleep: async () => {}, checkSize: false, openWaitMs: 50, settleMs: 0 };
+    const ok = await fillItem(
+      item({ fieldId: "f0_1", type: "combobox", value: "home" }),
+      ctx({ combo }),
+    );
+    expect(ok).toMatchObject({ status: "filled" });
+    expect(t.textContent).toBe("Home");
+    const bad = await fillItem(
+      item({ fieldId: "f0_1", type: "combobox", value: "Narnia", overwrite: true }),
+      ctx({ combo }),
+    );
+    expect(bad.status).toBe("failed");
+    expect(bad.detail).toMatch(/manually/);
+    expect(t.textContent).toBe("Home");
   });
 });

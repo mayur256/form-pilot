@@ -4,6 +4,7 @@ import { describeApiError, type Api } from "../../src/api";
 import { buildRows, countRows, toFillItem, type Row } from "../../src/fill/plan";
 import {
   FillResponseSchema,
+  ReadOptionsResponseSchema,
   type FillItem,
   type FillResult,
   type ResumePayload,
@@ -39,6 +40,9 @@ export function FillSection({
   const [results, setResults] = useState<Record<string, FillResult>>({});
   const [confirmed, setConfirmed] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | undefined>();
+  /** Scan fields plus options read from lazy dropdowns (two-phase protocol, SPEC §6.3). */
+  const [fields, setFields] = useState<Scan["fields"]>(scan.fields);
   const [error, setError] = useState<string | undefined>();
   const [overwrite, setOverwrite] = useState(false);
   const applicationId = useRef<number | undefined>(undefined);
@@ -49,9 +53,8 @@ export function FillSection({
   }, [api]);
 
   const rows = useMemo(
-    () =>
-      plan && settings ? buildRows(scan.fields, plan.decisions, settings.confidenceThreshold) : [],
-    [plan, settings, scan.fields],
+    () => (plan && settings ? buildRows(fields, plan.decisions, settings.confidenceThreshold) : []),
+    [plan, settings, fields],
   );
 
   const send = async (items: FillItem[]): Promise<FillResult[]> => {
@@ -86,6 +89,7 @@ export function FillSection({
       setError(describeApiError(e));
     } finally {
       setBusy(false);
+      setStatus(undefined);
     }
   };
 
@@ -98,12 +102,35 @@ export function FillSection({
     });
   };
 
+  /** Phase 1: open each lazy dropdown (no options in the scan), read its options, close it. */
+  const withLazyOptions = async (): Promise<Scan["fields"]> => {
+    const lazy = scan.fields.filter((f) => f.type === "combobox" && !f.options);
+    if (lazy.length === 0) return scan.fields;
+    setStatus(`Reading options from ${lazy.length} dropdown${lazy.length === 1 ? "" : "s"}…`);
+    const raw: unknown = await chrome.runtime.sendMessage({
+      type: "read-options",
+      fields: lazy.map((f) => ({ fieldId: f.id, frameId: f.frameId })),
+      ...(tabId !== undefined ? { tabId } : {}),
+    });
+    const parsed = ReadOptionsResponseSchema.safeParse(raw);
+    if (!parsed.success) throw new Error("Unexpected response from the background worker.");
+    if (!parsed.data.ok) throw new Error(parsed.data.message);
+    const read = new Map(parsed.data.options.map((o) => [o.fieldId, o.options]));
+    return scan.fields.map((f) => {
+      const options = read.get(f.id);
+      return options && options.length > 0 ? { ...f, options } : f;
+    });
+  };
+
   const run = () =>
     guarded(async () => {
       if (!settings) return;
+      const mapped = await withLazyOptions();
+      setFields(mapped);
+      setStatus("Mapping…");
       const res = await api.map({
         job: scan.job,
-        fields: scan.fields,
+        fields: mapped,
         overwrite,
         ...(applicationId.current ? { applicationId: applicationId.current } : {}),
       });
@@ -113,7 +140,7 @@ export function FillSection({
       setConfirmed(new Set());
       setEdited({});
       if (settings.dryRun || !settings.autoFillHighConfidence) return;
-      const next = buildRows(scan.fields, res.decisions, settings.confidenceThreshold);
+      const next = buildRows(mapped, res.decisions, settings.confidenceThreshold);
       await send(next.map((r) => toFillItem(r, { overwrite })));
     });
 
@@ -187,7 +214,7 @@ export function FillSection({
           Overwrite filled fields
         </label>
       </div>
-      {busy && <p aria-live="polite">Working…</p>}
+      {busy && <p aria-live="polite">{status ?? "Working…"}</p>}
       {error && <Notice kind="error">{error}</Notice>}
       {dry && <Notice kind="ok">Dry run: the plan is shown but the page is never touched.</Notice>}
 

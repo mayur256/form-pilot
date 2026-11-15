@@ -1,5 +1,6 @@
 import type { ElementRegistry } from "../extract";
 import type { FillItem, FillResult, ResumePayload } from "../messaging";
+import { selectComboboxOption, type ComboEnv } from "./combobox";
 import { ForbiddenClickError, safeClick } from "./guard";
 import { highlight } from "./highlight";
 import {
@@ -19,6 +20,7 @@ export interface FillContext {
   /** SPEC §8.7: 50–150 ms between fields so blur-validation and re-renders can settle. */
   jitter?: () => number;
   typingDelay?: number;
+  combo?: ComboEnv;
 }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -29,11 +31,15 @@ const result = (item: FillItem, status: FillResult["status"], detail?: string): 
   ...(detail ? { detail } : {}),
 });
 
-function groupMembers(ctx: FillContext, item: FillItem, el: Element): HTMLInputElement[] {
+/** Native inputs or ARIA role=radio/checkbox widgets. */
+const isChecked = (el: Element): boolean =>
+  el instanceof HTMLInputElement ? el.checked : el.getAttribute("aria-checked") === "true";
+
+function groupMembers(ctx: FillContext, item: FillItem, el: Element): HTMLElement[] {
   const m = ctx.registry
     .members(item.fieldId)
-    .filter((x): x is HTMLInputElement => x instanceof HTMLInputElement);
-  return m.length > 0 ? m : el instanceof HTMLInputElement ? [el] : [];
+    .filter((x): x is HTMLElement => x instanceof HTMLElement);
+  return m.length > 0 ? m : el instanceof HTMLElement ? [el] : [];
 }
 
 async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<FillResult> {
@@ -51,12 +57,14 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
   }
 
   if (type === "checkbox") {
-    if (!(el instanceof HTMLInputElement)) return result(item, "unsupported");
+    if (!(el instanceof HTMLElement)) return result(item, "unsupported");
     const want = value === true;
-    if (el.checked === want) return result(item, "filled");
-    if (nonEmpty(el.checked)) return result(item, "skipped_filled");
+    if (isChecked(el) === want) return result(item, "filled");
+    if (nonEmpty(isChecked(el))) return result(item, "skipped_filled");
     safeClick(el);
-    return el.checked === want ? result(item, "filled") : result(item, "failed", "Did not stick");
+    return isChecked(el) === want
+      ? result(item, "filled")
+      : result(item, "failed", "Did not stick");
   }
 
   if (type === "radio" || type === "checkbox_group") {
@@ -66,13 +74,13 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     const wanted = (Array.isArray(value) ? value : [String(value)]).map(norm);
     const targets = new Set(options.flatMap((o, i) => (wanted.includes(norm(o)) ? [i] : [])));
     if (targets.size === 0) return result(item, "failed", "Value is not one of the options");
-    if (nonEmpty(members.some((m) => m.checked))) return result(item, "skipped_filled");
+    if (nonEmpty(members.some(isChecked))) return result(item, "skipped_filled");
     for (const [i, m] of members.entries()) {
       const want = targets.has(i);
-      if (type === "radio" ? want && !m.checked : m.checked !== want) safeClick(m);
+      if (type === "radio" ? want && !isChecked(m) : isChecked(m) !== want) safeClick(m);
     }
     const ok = members.every((m, i) =>
-      type === "radio" ? !targets.has(i) || m.checked : m.checked === targets.has(i),
+      type === "radio" ? !targets.has(i) || isChecked(m) : isChecked(m) === targets.has(i),
     );
     return ok ? result(item, "filled") : result(item, "failed", "Did not stick");
   }
@@ -101,8 +109,20 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     return ok ? result(item, "filled") : result(item, "failed", "The page rejected the value");
   }
 
-  // Custom dropdown widgets arrive with the combobox driver (M4).
-  return result(item, "unsupported", "Custom dropdown: choose this one manually");
+  if (type === "combobox" || type === "select" || type === "multiselect") {
+    if (el instanceof HTMLInputElement && el.value.trim() !== "" && !item.overwrite) {
+      return result(item, "skipped_filled");
+    }
+    const wanted = (Array.isArray(value) ? value : [String(value)]).filter(Boolean);
+    for (const w of wanted) {
+      const r = await selectComboboxOption(el, w, ctx.combo);
+      if (r.status === "failed")
+        return result(item, "failed", `${r.detail}; choose this one manually`);
+    }
+    return result(item, "filled");
+  }
+
+  return result(item, "unsupported", "This kind of field is not supported yet; fill it manually");
 }
 
 export async function fillItem(item: FillItem, ctx: FillContext): Promise<FillResult> {

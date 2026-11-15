@@ -14,6 +14,8 @@ import { ruleDecision } from "./rules";
 import { validateDecision, type RawDecision } from "./validate";
 
 export const CHUNK_SIZE = 40;
+/** Long lists (countries, skills) are trimmed for the prompt; the full list still validates the answer. */
+export const MAX_OPTIONS_TO_LLM = 80;
 
 export interface PipelineInput {
   fields: FieldRecord[];
@@ -77,7 +79,10 @@ export function compactField(f: FieldRecord): Record<string, unknown> {
   }
   if (f.htmlId && f.htmlId !== f.name) out.htmlId = f.htmlId;
   if (f.aria && Object.keys(f.aria).length) out.aria = f.aria;
-  if (f.options?.length) out.options = f.options;
+  if (f.options?.length) {
+    out.options = f.options.slice(0, MAX_OPTIONS_TO_LLM);
+    if (f.options.length > MAX_OPTIONS_TO_LLM) out.optionsTotal = f.options.length;
+  }
   return out;
 }
 

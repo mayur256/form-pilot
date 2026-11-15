@@ -11,7 +11,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
-| M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
+| M4 Hard widgets + multi-step | `m4-widgets-steps` | 2/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
 | M7 Batch (optional) | `m7-batch` | 0/2 | [M7](audit/M7.md) |
@@ -101,8 +101,8 @@ Goal: Workday fixture flow completable with manual review only; combobox fill+ve
 
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M4-01 | Generic combobox driver: open (element/wrapper/chevron/keyboard) → read options (portals, virtualized) → pick (type-ahead, fuzzy) → verify → retry once → flag; always `Escape` on failure | §8.3 | F8, D-006 | todo | |
-| M4-02 | Two-phase options protocol for lazy comboboxes (extract → driver reads options → server picks → driver selects) | §6.3, §8.3 | R2 | todo | |
+| M4-01 | Generic combobox driver: open (element/wrapper/chevron/keyboard) → read options (portals, virtualized) → pick (type-ahead, fuzzy) → verify → retry once → flag; always `Escape` on failure | §8.3 | F8, D-006 | done | `fill/combobox.ts`: open (element → wrapper → chevron → keyboard) → read options (portals, virtualized scrolling, plain ul/li) → pick (typeahead, exact/loose/fuzzy ≥0.85 via shared `matchOption`) → verify (narrow sources) → retry once → Escape, then trigger re-click only (never clicks elsewhere). `tests/e2e/combobox.spec.ts` on a 7-widget zoo (`fixtures/combobox-widgets`): **7/7 (100%)**, model-verified, plus negative case (not an option: nothing selected) and phase-1 read tests. Mutation-checked (verify always true → flaky-widget test fails) |
+| M4-02 | Two-phase options protocol for lazy comboboxes (extract → driver reads options → server picks → driver selects) | §6.3, §8.3 | R2 | done | Panel phase 1 (`read-options` message → content script opens/reads/closes each lazy combobox) feeds options into `/map`; server trims prompt lists to 80 (`optionsTotal`) but validates against the full list; typeahead-only lists send no options and are resolved by typing at fill time. E2E `fill.spec.ts` two-phase test through the real extension (6 dropdowns, 300-option virtualized list) |
 | M4-03 | Date handling: type in hinted format; flag calendar-only widgets | §8.4 | | todo | |
 | M4-04 | Drag-and-drop upload zones | §8.5 | | todo | |
 | M4-05 | Step watcher: MutationObserver + history patch, 500 ms debounce, "New step detected"; `autoAdvanceSteps` clicks Next/Continue, never Submit | §9 | F9, R1 | todo | |

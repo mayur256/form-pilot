@@ -1,11 +1,13 @@
 import { ElementRegistry, scanFrame } from "../src/extract";
 import { scrapeJob } from "../src/jd/scrape";
 import { clearHighlights, flash } from "../src/fill/highlight";
+import { readComboboxOptions } from "../src/fill/combobox";
 import { fillItems } from "../src/fill/filler";
 import {
   FrameClearRequestSchema,
   FrameFillRequestSchema,
   FrameFlashRequestSchema,
+  FrameReadOptionsRequestSchema,
   FrameScanRequestSchema,
   type FrameFillResponse,
   type FrameScanResponse,
@@ -50,6 +52,22 @@ export default defineContentScript({
           sendResponse({ results } satisfies FrameFillResponse);
         });
         return true; // async
+      }
+      const read = FrameReadOptionsRequestSchema.safeParse(raw);
+      if (read.success) {
+        void (async () => {
+          const options = [];
+          // One dropdown at a time: opening several popups at once confuses both pages and the driver.
+          for (const fieldId of read.data.fieldIds) {
+            const el = registry.get(fieldId);
+            options.push({
+              fieldId,
+              options: el ? ((await readComboboxOptions(el)) ?? null) : null,
+            });
+          }
+          sendResponse({ options });
+        })();
+        return true;
       }
       const flashReq = FrameFlashRequestSchema.safeParse(raw);
       if (flashReq.success) {

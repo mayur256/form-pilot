@@ -8,3 +8,18 @@ const registry = new ElementRegistry();
   url: location.href,
   job: window.top === window ? scrapeJob(document, location.href) : undefined,
 });
+
+import { readComboboxOptions, selectComboboxOption } from "../../apps/extension/src/fill/combobox";
+
+const g = globalThis as Record<string, unknown>;
+/** Drive one widget by CSS selector (the harness measures the driver independent of extraction). */
+g.__jobAutofillComboSelect = (selector: string, value: string) => {
+  const el = document.querySelector(selector);
+  if (!el) throw new Error(`no element for ${selector}`);
+  return selectComboboxOption(el, value);
+};
+g.__jobAutofillComboRead = (selector: string) => {
+  const el = document.querySelector(selector);
+  if (!el) throw new Error(`no element for ${selector}`);
+  return readComboboxOptions(el);
+};

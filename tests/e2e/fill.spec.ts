@@ -55,11 +55,18 @@ const ANSWERS: Record<string, Partial<FillDecision>> = {
   "Resume/CV": { value: true, confidence: 0.99, sourceRef: "resumeFile" },
   "I agree to": { value: true, confidence: 0.6 },
   "Full name": { value: "Jane Q. Example", confidence: 0.99 },
+  "Phone Device Type": { value: "Home", confidence: 0.9 },
+  "Primary skill": { value: "Skill 0250", confidence: 0.9 },
+  City: { value: "Bangalore", confidence: 0.9 },
+  "Work mode": { value: "Remote", confidence: 0.9 },
+  Education: { value: "Master's degree", confidence: 0.9 },
 };
 
 function planFor(req: MapRequest): MapResponse {
   const decisions: FillDecision[] = req.fields.map((f) => {
-    const key = Object.keys(ANSWERS).find((k) => f.label.startsWith(k));
+    const key = Object.keys(ANSWERS)
+      .sort((x, y) => y.length - x.length) // longest match wins ("Phone Device Type" before "Phone")
+      .find((k) => f.label.startsWith(k));
     const a = key ? ANSWERS[key]! : {};
     return {
       fieldId: f.id,
@@ -312,6 +319,48 @@ test("a cap error from the server is shown in the panel and nothing is filled", 
     "Token cap reached for this application (600 of 500)",
   );
   await expect(page.locator("#fn")).toHaveValue("");
+  await panel.close();
+  await page.close();
+});
+
+test("two-phase dropdowns: options are read first, sent to /map, then each widget is driven", async () => {
+  test.setTimeout(120_000);
+  const { page, panel } = await setup("combobox-widgets");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^\d+ fields? in/).waitFor();
+  await panel.getByRole("button", { name: /Map/ }).click();
+  // In real use the job page is the active tab next to the side panel; a background tab gets no
+  // rendering frames or scroll events, which virtualized lists depend on.
+  await page.bringToFront();
+  await panel.getByRole("list", { name: "Review" }).waitFor({ timeout: 60_000 });
+
+  // Phase 1: the request already carried options read from the live dropdowns.
+  const sent = state.mapBodies[0]!;
+  const by = (label: string) => sent.fields.find((f) => f.label === label);
+  expect(by("Country")?.options).toContain("United States");
+  expect(by("Phone Device Type")?.options).toEqual(["Mobile", "Home", "Work"]);
+  expect(by("Primary skill")?.options).toHaveLength(300);
+  expect(by("City")?.options).toBeUndefined(); // typeahead-only: can't be pre-read
+
+  // Phase 2: every detected dropdown ended up with the chosen value in the page's own model.
+  await expect
+    .poll(
+      () => page.evaluate(() => (window as unknown as { __model: Record<string, string> }).__model),
+      { timeout: 60_000 },
+    )
+    .toMatchObject({
+      country: "United States",
+      phoneType: "Home",
+      skill: "Skill 0250",
+      city: "Bangalore",
+      mode: "Remote",
+      education: "Master's degree",
+    });
+  // No popup left open, nothing submitted.
+  expect(await page.locator(".menu:visible, .vlist:visible").count()).toBe(0);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
   await panel.close();
   await page.close();
 });
