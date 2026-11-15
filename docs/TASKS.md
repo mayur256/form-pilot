@@ -10,7 +10,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
 | M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live Groq check) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
-| M3 Mapping + fill (MVP) | `m3-mapping-fill` | 5/13 | [M3](audit/M3.md) |
+| M3 Mapping + fill (MVP) | `m3-mapping-fill` | 8/13 | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
@@ -87,9 +87,9 @@ Goal: ≥90% correct fill on mixed set with generic engine only; no Submit click
 | M3-03 | Post-validation: option membership (exact → case-insens → fuzzy ≥0.85 → null), `maxLength`, required-null notes | §7.4 | R2, F6 | done | `map/validate.ts`: exact → loose → fuzzy ≥0.85 → null+note; multi-select drops non-options; maxLength; required-null notes (tests) |
 | M3-04 | Sensitive-field handling: constant list forces amber regardless of confidence | §8.7 | F11 | done | `isSensitiveField`/`isEeoField` in shared + `sensitive` flag set server-side from field text or sensitive answer key; `fillEEO` skip/decline resolved without the LLM (`map/eeo.ts`). Amber rendering lands with the review table (M3-09) |
 | M3-05 | Cap enforcement in `/map` with panel-visible error; caps in tokens (D-015); pick defaults by measuring typical runs | §7.6 | F13 | done | Caps enforced by LLM client before every call; `routes/map.test.ts` proves per-app 429 with no provider call and no cross-application leakage. Defaults still provisional (30k/100k, D-029): tune after the first measured live run |
-| M3-06 | Filler: `setNativeValue` + typing fallback with read-back, select, radio/checkbox via `.click()`, file via `DataTransfer`, contenteditable | §8.1–8.6 | F7 | todo | |
-| M3-07 | Fill rules: no overwrite w/o "Overwrite", 50–150 ms jitter, green/amber/red highlights, cleanup | §8.7 | | todo | |
-| M3-08 | **No-submit guard** in `apps/extension/src/fill/` + test that no click can hit `/submit\|apply\|send application/i` | §8.7 | R1 | todo | |
+| M3-06 | Filler: `setNativeValue` + typing fallback with read-back, select, radio/checkbox via `.click()`, file via `DataTransfer`, contenteditable | §8.1–8.6 | F7 | done | `fill/setters.ts`, `fill/filler.ts` + `filler.test.ts` (happy-dom): native setter + read-back + typing fallback, select, radio/checkbox via guarded click, checkbox groups, file via DataTransfer, contenteditable. Custom dropdowns return `unsupported` (red) until M4 |
+| M3-07 | Fill rules: no overwrite w/o "Overwrite", 50–150 ms jitter, green/amber/red highlights, cleanup | §8.7 | | done | `filler.ts` (no overwrite unless asked, jitter after real writes only, tested) + `highlight.ts` (green/amber/red outlines, previous outline restored on clear) |
+| M3-08 | **No-submit guard** in `apps/extension/src/fill/` + test that no click can hit `/submit\|apply\|send application/i` | §8.7 | R1 | done | `fill/guard.ts` (`safeClick` is the only click path; refuses submit-type controls and /submit|apply|send application/i) + `guard.test.ts` + whole-form test in `filler.test.ts` asserting no submit event and no click on Submit/Apply controls |
 | M3-09 | Review table: editable values, confidence badge, source chip, note, click-to-scroll/flash, edit writes to page | §11 | F10 | todo | |
 | M3-10 | Settings wiring: `dryRun`, `confidenceThreshold`, `autoFillHighConfidence`, `fillEEO` | §5.5 | | todo | |
 | M3-11 | Playwright harness: unpacked extension + fixture + mocked `/map`; assert DOM and post-blur state | §15 | | todo | |
