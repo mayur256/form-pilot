@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import type { FieldRecord, JobInfo } from "@job-autofill/shared";
@@ -11,15 +11,15 @@ import {
 } from "../lib/score";
 import { bundleExtractor } from "./bundle";
 import { FIXTURES_DIR, startFixtureServers } from "./static-server";
+import { isGated, listFixtures } from "../lib/fixtures";
 
 /**
  * Accuracy gate (SPEC §16 M2): runs the real extractor in real Chromium over every fixture,
  * including iframes and shadow DOM, and scores it against expected.json.
  */
-const fixtures = readdirSync(FIXTURES_DIR, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && !d.name.startsWith("."))
-  .map((d) => d.name)
-  .filter((name) => readdirSync(join(FIXTURES_DIR, name)).includes("expected.json"));
+const all = listFixtures();
+const fixtures = all.filter(isGated).map((f) => f.name);
+const unreviewed = all.filter((f) => !isGated(f)).map((f) => f.name);
 
 interface FrameScan {
   fields: FieldRecord[];
@@ -77,6 +77,15 @@ for (const name of fixtures) {
       expect(job?.description).toContain(expected.job.descriptionIncludes);
   });
 }
+
+test("real fixtures still awaiting review are excluded from the gate (and listed)", () => {
+  if (unreviewed.length > 0) {
+    console.log(
+      `\n${unreviewed.length} unreviewed real fixture(s) excluded from the gate: ${unreviewed.join(", ")}\n`,
+    );
+  }
+  expect(unreviewed.every((n) => !fixtures.includes(n))).toBe(true);
+});
 
 test("label accuracy across the fixture set is at least 95% (SPEC §16 M2)", async ({ page }) => {
   const scores = new Map<string, FixtureScore>();

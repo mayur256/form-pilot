@@ -75,6 +75,23 @@ describe("rule pass", () => {
     ).toBeUndefined();
   });
 
+  it("finds the resume upload from the id/name/section when the label is just a button", () => {
+    const attach = (extra: object) =>
+      ruleDecision(field({ label: "Attach", type: "file", ...extra }), profile);
+    expect(attach({ htmlId: "resume" })).toMatchObject({ value: true, sourceRef: "resumeFile" });
+    expect(
+      attach({ label: "Browse", htmlId: "mishrmscandidatemaster-candidate_resume" }),
+    ).toMatchObject({ value: true });
+    expect(attach({ htmlId: "resume-upload" })).toMatchObject({ value: true });
+    expect(attach({ name: "applicant_cv" })).toMatchObject({ value: true });
+    expect(attach({ section: "Resume/CV" })).toMatchObject({ value: true });
+    // not the cover letter, not a lookalike
+    expect(attach({ htmlId: "cover_letter" })).toBeUndefined();
+    expect(attach({ htmlId: "resume", section: "Cover letter" })).toBeUndefined();
+    expect(attach({ htmlId: "cvv_code" })).toBeUndefined();
+    expect(attach({ htmlId: "file1" })).toBeUndefined();
+  });
+
   it("skips when the profile has no value", () => {
     const bare = { ...profile, personal: { ...profile.personal, githubUrl: undefined } };
     expect(ruleDecision(field({ label: "GitHub", type: "url" }), bare)).toBeUndefined();

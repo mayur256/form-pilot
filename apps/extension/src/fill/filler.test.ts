@@ -400,3 +400,21 @@ describe("dates and drag-and-drop upload zones (M4-03, M4-04)", () => {
     expect(drops).toHaveLength(0);
   });
 });
+
+describe("enhanced selects: fill the native select, highlight the visible widget", () => {
+  it("sets the hidden select (change fires so the widget updates) and outlines the Select2 container", async () => {
+    document.body.innerHTML = `<select id="s" class="select2-hidden-accessible" aria-hidden="true"><option>Select…</option><option>30 days</option></select><span id="w" class="select2 select2-container">Select…</span>`;
+    const changed = vi.fn();
+    $("s").addEventListener("change", changed);
+    registry.set("f0_1", $("s"));
+    const r = await fillItem(
+      item({ fieldId: "f0_1", type: "select", value: "30 days", options: ["30 days"] }),
+      ctx(),
+    );
+    expect(r.status).toBe("filled");
+    expect($<HTMLSelectElement>("s").value).toBe("30 days");
+    expect(changed).toHaveBeenCalled();
+    expect($("w").getAttribute("data-job-autofill-highlight")).toBe("green");
+    expect($("s").hasAttribute("data-job-autofill-highlight")).toBe(false);
+  });
+});

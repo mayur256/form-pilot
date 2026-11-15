@@ -27,6 +27,15 @@ export class ElementRegistry {
     return (this.entries.get(id)?.members ?? []).flatMap((m) => m.deref() ?? []);
   }
 
+  /** True if `el` is a registered field element or a member of a registered group. */
+  has(el: Element): boolean {
+    for (const e of this.entries.values()) {
+      if (e.el.deref() === el) return true;
+      if (e.members?.some((m) => m.deref() === el)) return true;
+    }
+    return false;
+  }
+
   get size(): number {
     return this.entries.size;
   }

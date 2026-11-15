@@ -1,5 +1,6 @@
 import type { ElementRegistry } from "../extract";
 import type { FillItem, FillResult, ResumePayload } from "../messaging";
+import { enhancedCompanion } from "../extract/enhanced";
 import { isVisible } from "../extract/visibility";
 import { selectComboboxOption, type ComboEnv } from "./combobox";
 import { ForbiddenClickError, safeClick } from "./guard";
@@ -161,7 +162,8 @@ export async function fillItem(item: FillItem, ctx: FillContext): Promise<FillRe
     }
   }
   const color = res.status === "failed" || res.status === "unsupported" ? "red" : item.color;
-  if (color) highlight(el, color);
+  // For hidden-native enhanced selects, outline the widget the owner actually sees.
+  if (color) highlight(enhancedCompanion(el) ?? el, color);
   return res;
 }
 

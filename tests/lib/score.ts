@@ -22,6 +22,16 @@ export interface ExpectedFixture {
   description: string;
   /** "synthetic" until replaced by a real saved page (docs/TASKS.md M2-12). */
   origin: "synthetic" | "real";
+  /**
+   * Real fixtures only count toward the accuracy gate once a human has checked `fields` against the
+   * live page. A draft produced by the extractor itself would otherwise just grade it against itself.
+   */
+  reviewed?: boolean;
+  /** Which part of the mixed set this covers (see tests/lib/fixtures.ts REQUIRED_COVERAGE). */
+  category?: string;
+  capturedAt?: string;
+  /** Free-text note about where the page came from (no personal data). */
+  source?: string;
   fields: ExpectedField[];
   /** Labels that must NOT be extracted (hidden, disabled, honeypots…). */
   absent?: string[];

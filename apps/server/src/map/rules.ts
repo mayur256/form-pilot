@@ -115,7 +115,12 @@ const RULES: Rule[] = [
   },
 ];
 
-const RESUME_LABEL = /\b(resume|cv|curriculum vitae)\b/i;
+/**
+ * Letter-bounded (not `\b`): ids like `candidate_resume` or `resume-upload` count, `cvv` does not.
+ * Real pages often put the meaning in the id/name while the label is just a button ("Attach", "Browse").
+ */
+const RESUME_LABEL = /(^|[^a-z])(resume|cv|curriculum vitae)([^a-z]|$)/i;
+const COVER_LETTER = /cover[\s_-]*letter/i;
 
 function acTokens(ac: string | undefined): string[] {
   return (ac ?? "")
@@ -134,8 +139,8 @@ export function ruleDecision(f: FieldRecord, profile: Profile): RawDecision | un
   if (NOT_APPLICANT.test(`${f.label} ${f.section ?? ""}`)) return undefined;
 
   if (f.type === "file") {
-    const text = `${f.label} ${f.name ?? ""}`;
-    if (RESUME_LABEL.test(text) && !/cover/i.test(text)) {
+    const text = [f.label, f.name, f.htmlId, f.section, f.helper].filter(Boolean).join(" ");
+    if (RESUME_LABEL.test(text) && !COVER_LETTER.test(text)) {
       return {
         fieldId: f.id,
         value: true,
