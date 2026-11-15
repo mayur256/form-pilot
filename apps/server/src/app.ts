@@ -1,11 +1,24 @@
+import Anthropic from "@anthropic-ai/sdk";
 import cors from "@fastify/cors";
+import multipart from "@fastify/multipart";
 import Fastify, { type FastifyInstance } from "fastify";
 import { AUTH_HEADER } from "@job-autofill/shared";
 import type { Config } from "./config";
+import type { Db } from "./db/client";
+import { CapExceededError, LlmValidationError, MissingApiKeyError } from "./errors";
+import type { LlmClient } from "./llm/client";
+import { answersRoutes } from "./routes/answers";
+import { MAX_RESUME_BYTES, profileRoutes } from "./routes/profile";
+import { settingsRoutes } from "./routes/settings";
 import { tokensMatch } from "./token";
 
-export interface AppDeps {
+export interface Deps {
   config: Config;
+  db: Db;
+  llm: LlmClient;
+}
+
+export interface AppDeps extends Deps {
   token: string;
   logger?: boolean;
 }
@@ -20,17 +33,20 @@ export function isAllowedOrigin(
 }
 
 export async function buildApp({
-  config,
   token,
   logger = true,
+  ...deps
 }: AppDeps): Promise<FastifyInstance> {
+  const { config } = deps;
   const app = Fastify({ logger });
   const allowedHosts = new Set([`127.0.0.1:${config.port}`, `localhost:${config.port}`]);
 
   await app.register(cors, {
     origin: (origin, cb) => cb(null, isAllowedOrigin(origin, config.extensionId)),
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allowedHeaders: [AUTH_HEADER, "Content-Type"],
   });
+  await app.register(multipart, { limits: { fileSize: MAX_RESUME_BYTES, files: 1 } });
 
   app.addHook("onRequest", async (req, reply) => {
     // Reject DNS-rebinding attempts: only loopback Host headers are served.
@@ -44,7 +60,34 @@ export async function buildApp({
     }
   });
 
+  app.setErrorHandler((err: unknown, req, reply) => {
+    if (err instanceof CapExceededError) {
+      return reply
+        .code(429)
+        .send({ error: "cap_exceeded", scope: err.scope, used: err.used, cap: err.cap });
+    }
+    if (err instanceof MissingApiKeyError) {
+      return reply.code(503).send({ error: "no_api_key", message: err.message });
+    }
+    if (err instanceof LlmValidationError) {
+      return reply.code(502).send({ error: "llm_invalid_output", message: err.message });
+    }
+    if (err instanceof Anthropic.APIError) {
+      req.log.error({ status: err.status }, "llm provider error");
+      return reply.code(502).send({ error: "llm_error", status: err.status ?? null });
+    }
+    const e = err as { statusCode?: number; code?: string; message?: string };
+    if (e.statusCode && e.statusCode < 500) {
+      return reply.code(e.statusCode).send({ error: e.code ?? "bad_request", message: e.message });
+    }
+    req.log.error(err);
+    return reply.code(500).send({ error: "internal_error" });
+  });
+
   app.get("/health", async () => ({ status: "ok" }));
+  settingsRoutes(app, deps);
+  answersRoutes(app, deps);
+  profileRoutes(app, deps);
 
   return app;
 }

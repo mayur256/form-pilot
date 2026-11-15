@@ -1,0 +1,141 @@
+import { randomUUID } from "node:crypto";
+import { count, eq, sql } from "drizzle-orm";
+import {
+  AnswerSchema,
+  ProfileSchema,
+  SEED_ANSWER_KEYS,
+  SettingsSchema,
+  type Answer,
+  type AnswerInput,
+  type Profile,
+  type Settings,
+} from "@job-autofill/shared";
+import type { Db } from "./client";
+import { SEED_DEFINITIONS } from "./seed";
+import * as t from "./schema";
+
+const now = () => new Date().toISOString();
+const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD, local time
+
+// ── profile (single row) ─────────────────────────────────────────────────────
+export function getProfile(db: Db): Profile | undefined {
+  const row = db.select().from(t.profile).where(eq(t.profile.id, 1)).get();
+  return row ? ProfileSchema.parse(JSON.parse(row.json)) : undefined;
+}
+
+export function saveProfile(db: Db, profile: Profile): void {
+  const json = JSON.stringify(ProfileSchema.parse(profile));
+  db.insert(t.profile)
+    .values({ id: 1, json, updatedAt: now() })
+    .onConflictDoUpdate({ target: t.profile.id, set: { json, updatedAt: now() } })
+    .run();
+}
+
+// ── settings (single row) ────────────────────────────────────────────────────
+export function getSettings(db: Db, defaults: Settings): Settings {
+  const row = db.select().from(t.settings).where(eq(t.settings.id, 1)).get();
+  if (!row) return defaults;
+  // Defaults fill any field added after the row was written.
+  return SettingsSchema.parse({ ...defaults, ...JSON.parse(row.json) });
+}
+
+export function saveSettings(db: Db, settings: Settings): void {
+  const json = JSON.stringify(SettingsSchema.parse(settings));
+  db.insert(t.settings)
+    .values({ id: 1, json, updatedAt: now() })
+    .onConflictDoUpdate({ target: t.settings.id, set: { json, updatedAt: now() } })
+    .run();
+}
+
+// ── answers ──────────────────────────────────────────────────────────────────
+type AnswerRow = typeof t.answers.$inferSelect;
+const toAnswer = (r: AnswerRow): Answer =>
+  AnswerSchema.parse({ ...r, aliases: JSON.parse(r.aliases) as unknown });
+
+export function listAnswers(db: Db): Answer[] {
+  return db.select().from(t.answers).orderBy(t.answers.key).all().map(toAnswer);
+}
+
+export function getAnswer(db: Db, id: string): Answer | undefined {
+  const row = db.select().from(t.answers).where(eq(t.answers.id, id)).get();
+  return row ? toAnswer(row) : undefined;
+}
+
+export function answerKeyExists(db: Db, key: string, exceptId?: string): boolean {
+  const rows = db.select({ id: t.answers.id }).from(t.answers).where(eq(t.answers.key, key)).all();
+  return rows.some((r) => r.id !== exceptId);
+}
+
+export function createAnswer(db: Db, input: AnswerInput): Answer {
+  const row = {
+    id: randomUUID(),
+    ...input,
+    aliases: JSON.stringify(input.aliases),
+    updatedAt: now(),
+  };
+  db.insert(t.answers).values(row).run();
+  return toAnswer(row);
+}
+
+export function updateAnswer(db: Db, id: string, input: AnswerInput): Answer | undefined {
+  const res = db
+    .update(t.answers)
+    .set({ ...input, aliases: JSON.stringify(input.aliases), updatedAt: now() })
+    .where(eq(t.answers.id, id))
+    .run();
+  return res.changes ? getAnswer(db, id) : undefined;
+}
+
+export function deleteAnswer(db: Db, id: string): boolean {
+  return db.delete(t.answers).where(eq(t.answers.id, id)).run().changes > 0;
+}
+
+/** First-run seed (SPEC §5.2): only when the table is empty, so deleted seeds stay deleted. */
+export function seedAnswersIfEmpty(db: Db): number {
+  const [{ n } = { n: 0 }] = db.select({ n: count() }).from(t.answers).all();
+  if (n > 0) return 0;
+  for (const key of SEED_ANSWER_KEYS) {
+    const def = SEED_DEFINITIONS[key];
+    createAnswer(db, { key, question: def.question, aliases: [], value: "", kind: def.kind });
+  }
+  return SEED_ANSWER_KEYS.length;
+}
+
+// ── LLM usage ledger (caps, D-011/D-021) ─────────────────────────────────────
+export interface UsageEntry {
+  applicationId?: number | undefined;
+  purpose: string;
+  model: string;
+  tokensIn: number;
+  tokensOut: number;
+}
+
+export function recordUsage(db: Db, e: UsageEntry): void {
+  db.insert(t.llmUsage)
+    .values({
+      applicationId: e.applicationId ?? null,
+      purpose: e.purpose,
+      model: e.model,
+      tokensIn: e.tokensIn,
+      tokensOut: e.tokensOut,
+      day: today(),
+      createdAt: now(),
+    })
+    .run();
+}
+
+const total = sql<number>`coalesce(sum(${t.llmUsage.tokensIn} + ${t.llmUsage.tokensOut}), 0)`;
+
+export function tokensUsedToday(db: Db): number {
+  const [r] = db.select({ n: total }).from(t.llmUsage).where(eq(t.llmUsage.day, today())).all();
+  return r?.n ?? 0;
+}
+
+export function tokensUsedByApplication(db: Db, applicationId: number): number {
+  const [r] = db
+    .select({ n: total })
+    .from(t.llmUsage)
+    .where(eq(t.llmUsage.applicationId, applicationId))
+    .all();
+  return r?.n ?? 0;
+}

@@ -22,3 +22,7 @@
 | D-018 | 2026-11-08 | TypeScript pinned to ~6.0.3 (not latest 7.x) | `typescript-eslint` 8.72 throws "does not support TS 7.0"; exception to D-017 "latest" | M0-01, lint |
 | D-019 | 2026-11-08 | WXT `webExt.disabled: true`; dev build loaded manually into real Chrome | Auto-launch opens a fresh profile with no logged-in sessions, contrary to the project premise | M0-04, README |
 | D-020 | 2026-11-08 | Server rejects non-loopback `Host` headers (403) and requires token on every route incl. `/health` | DNS-rebinding defense; SPEC §13 "all routes" | M0-03, SPEC §13 |
+| D-021 | 2026-11-09 | Add `llm_usage` ledger table (per-call tokens, optional application id, day) | Caps need per-app and per-day totals including calls with no application (resume parse); SPEC §5.6 only has `applications.tokens` | SPEC §5.6, M1-07 |
+| D-022 | 2026-11-09 | `PUT /profile` body excludes `resumeFile`; server keeps its own reference and `/profile/resume` only serves files under `DATA_DIR/resume` | Prevents a client from repointing to arbitrary local files | SPEC §13 |
+| D-023 | 2026-11-09 | Seed answers only when the table is empty | Deleted seed keys must not reappear on restart | SPEC §5.2 |
+| D-024 | 2026-11-09 | Owner's resume lives in gitignored `assets/`; `.env` holds a placeholder API key until a real one is supplied | Owner request; rule 5 | .gitignore |

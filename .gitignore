@@ -158,3 +158,6 @@ tests/fixtures/private/
 *.db-shm
 data/
 .wxt/
+
+# Owner-local assets (resume PDF etc.). Never commit.
+assets/

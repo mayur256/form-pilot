@@ -50,6 +50,14 @@ export const ProfileSchema = z.object({
 });
 export type Profile = z.infer<typeof ProfileSchema>;
 
+/**
+ * Everything in a profile except the resume file, which the server owns (clients can never
+ * point `resumeFile.path` at an arbitrary file). Used as the PUT /profile body and as the
+ * resume-parse tool schema.
+ */
+export const ProfileContentSchema = ProfileSchema.omit({ resumeFile: true });
+export type ProfileContent = z.infer<typeof ProfileContentSchema>;
+
 // ── Answer bank (SPEC §5.2) ────────────────────────────────────────────────────
 export const AnswerKindSchema = z.enum(["fact", "preference", "template"]);
 export const AnswerSchema = z.object({
@@ -62,6 +70,17 @@ export const AnswerSchema = z.object({
   updatedAt: z.string(),
 });
 export type Answer = z.infer<typeof AnswerSchema>;
+
+export const AnswerInputSchema = AnswerSchema.pick({
+  key: true,
+  question: true,
+  aliases: true,
+  value: true,
+  kind: true,
+}).extend({
+  key: z.string().regex(/^[a-z0-9_]+$/, "lowercase letters, digits and underscores only"),
+});
+export type AnswerInput = z.infer<typeof AnswerInputSchema>;
 
 /** Seed keys created on first run, with empty values (SPEC §5.2). */
 export const SEED_ANSWER_KEYS = [

@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useMemo } from "react";
+import { createApi } from "../../src/api";
 import { checkHealth, type ServerStatus } from "../../src/server-status";
 import { loadPanelSettings, savePanelSettings, type PanelSettings } from "../../src/storage";
+import { AnswersTab } from "./AnswersTab";
+import { ProfileTab } from "./ProfileTab";
+import { SettingsTab } from "./SettingsTab";
 
 const POLL_MS = 5000;
+const TABS = ["Profile", "Answers", "Settings"] as const;
+type Tab = (typeof TABS)[number];
 
 const STATUS_TEXT: Record<ServerStatus["state"], string> = {
   ok: "Server connected",
@@ -22,21 +29,33 @@ export function App() {
   const [settings, setSettings] = useState<PanelSettings | undefined>();
   const [tokenDraft, setTokenDraft] = useState("");
   const [status, setStatus] = useState<ServerStatus | undefined>();
+  const [tab, setTab] = useState<Tab>("Profile");
+  const api = useMemo(
+    () =>
+      settings?.token
+        ? createApi({ baseUrl: settings.serverUrl, token: settings.token })
+        : undefined,
+    [settings],
+  );
 
   useEffect(() => {
     void loadPanelSettings().then(setSettings);
   }, []);
 
-  const refresh = useCallback(async () => {
-    if (!settings) return;
-    setStatus(await checkHealth({ baseUrl: settings.serverUrl, token: settings.token }));
-  }, [settings]);
-
   useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
+    if (!settings) return;
+    let cancelled = false;
+    const tick = async () => {
+      const next = await checkHealth({ baseUrl: settings.serverUrl, token: settings.token });
+      if (!cancelled) setStatus(next);
+    };
+    void tick();
+    const timer = setInterval(() => void tick(), POLL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [settings]);
 
   const saveToken = async () => {
     if (!settings) return;
@@ -83,6 +102,28 @@ export function App() {
           Save token
         </button>
       </section>
+
+      {api && status?.state === "ok" && (
+        <section className="space-y-3">
+          <div role="tablist" className="flex gap-1 border-b border-neutral-200">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                role="tab"
+                aria-selected={tab === t}
+                type="button"
+                className={`px-3 py-1 ${tab === t ? "border-b-2 border-neutral-900 font-semibold" : "text-neutral-600"}`}
+                onClick={() => setTab(t)}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+          {tab === "Profile" && <ProfileTab api={api} />}
+          {tab === "Answers" && <AnswersTab api={api} />}
+          {tab === "Settings" && <SettingsTab api={api} />}
+        </section>
+      )}
     </main>
   );
 }
