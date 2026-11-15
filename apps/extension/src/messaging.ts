@@ -1,4 +1,4 @@
-import { FieldRecordSchema, JobInfoSchema } from "@job-autofill/shared";
+import { FieldRecordSchema, FieldTypeSchema, JobInfoSchema } from "@job-autofill/shared";
 import { z } from "zod";
 
 /**
@@ -58,3 +58,88 @@ export type FrameScanResponse = z.infer<typeof FrameScanResponseSchema>;
 
 /** Path of the on-demand content script inside the built extension. */
 export const CONTENT_SCRIPT_FILE = "content-scripts/content.js";
+
+// ── fill / flash / clear (SPEC §8, §11) ───────────────────────────────────────
+export const HighlightColorSchema = z.enum(["green", "amber", "red"]);
+export type HighlightColor = z.infer<typeof HighlightColorSchema>;
+
+/** One field to act on. `apply: false` only highlights (e.g. a required field with no answer). */
+export const FillItemSchema = z.object({
+  fieldId: z.string(),
+  frameId: z.number().int(),
+  type: FieldTypeSchema,
+  options: z.array(z.string()).optional(),
+  /** `true` on a file field means "attach the stored resume". */
+  value: z.union([z.string(), z.array(z.string()), z.boolean(), z.null()]),
+  apply: z.boolean(),
+  /** Overwrite a non-empty field (only when the owner asked for it). */
+  overwrite: z.boolean(),
+  color: HighlightColorSchema.optional(),
+});
+export type FillItem = z.infer<typeof FillItemSchema>;
+
+export const ResumePayloadSchema = z.object({
+  base64: z.string(),
+  name: z.string(),
+  mime: z.string(),
+});
+export type ResumePayload = z.infer<typeof ResumePayloadSchema>;
+
+export const FillStatusSchema = z.enum([
+  "filled",
+  "skipped_filled",
+  "unsupported",
+  "failed",
+  "not_found",
+  "highlighted",
+]);
+export type FillStatus = z.infer<typeof FillStatusSchema>;
+
+export const FillResultSchema = z.object({
+  fieldId: z.string(),
+  status: FillStatusSchema,
+  detail: z.string().optional(),
+});
+export type FillResult = z.infer<typeof FillResultSchema>;
+
+export const FillRequestSchema = z.object({
+  type: z.literal("fill"),
+  tabId: z.number().int().optional(),
+  items: z.array(FillItemSchema),
+  resume: ResumePayloadSchema.optional(),
+});
+export type FillRequest = z.infer<typeof FillRequestSchema>;
+
+export const FlashRequestSchema = z.object({
+  type: z.literal("flash"),
+  tabId: z.number().int().optional(),
+  fieldId: z.string(),
+  frameId: z.number().int(),
+});
+export type FlashRequest = z.infer<typeof FlashRequestSchema>;
+
+export const ClearRequestSchema = z.object({
+  type: z.literal("clear-highlights"),
+  tabId: z.number().int().optional(),
+});
+export type ClearRequest = z.infer<typeof ClearRequestSchema>;
+
+export const FillResponseSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true), results: z.array(FillResultSchema) }),
+  z.object({ ok: z.literal(false), code: ScanErrorCodeSchema, message: z.string() }),
+]);
+export type FillResponse = z.infer<typeof FillResponseSchema>;
+
+// background → content script (one frame)
+export const FrameFillRequestSchema = z.object({
+  type: z.literal("frame-fill"),
+  items: z.array(FillItemSchema),
+  resume: ResumePayloadSchema.optional(),
+});
+export const FrameFlashRequestSchema = z.object({
+  type: z.literal("frame-flash"),
+  fieldId: z.string(),
+});
+export const FrameClearRequestSchema = z.object({ type: z.literal("frame-clear") });
+export const FrameFillResponseSchema = z.object({ results: z.array(FillResultSchema) });
+export type FrameFillResponse = z.infer<typeof FrameFillResponseSchema>;

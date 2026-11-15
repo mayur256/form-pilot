@@ -42,3 +42,32 @@ describe("groq adapter", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("groq adapter error codes", () => {
+  it("keeps only a short provider code, never free text", async () => {
+    const f = (async () =>
+      new Response(
+        JSON.stringify({ error: { code: "model_not_found", message: "secret prompt echo" } }),
+        { status: 404 },
+      )) as unknown as typeof fetch;
+    const err = await createGroqApi("k", f)!
+      .create(params)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 404, providerCode: "model_not_found" });
+    expect(JSON.stringify(err)).not.toContain("secret");
+  });
+});
+
+describe("groq adapter reasoning effort", () => {
+  it("sends reasoning_effort only when configured", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const f = (async (_u: string, init: RequestInit) => {
+      bodies.push(JSON.parse(init.body as string));
+      return new Response(JSON.stringify({ choices: [] }), { status: 200 });
+    }) as unknown as typeof fetch;
+    await createGroqApi("k", f)!.create(params);
+    await createGroqApi("k", f, "https://x/v1", "low")!.create(params);
+    expect(bodies[0]).not.toHaveProperty("reasoning_effort");
+    expect(bodies[1]).toMatchObject({ reasoning_effort: "low" });
+  });
+});

@@ -7,6 +7,7 @@ import type { Db } from "./db/client";
 import { CapExceededError, LlmHttpError, LlmValidationError, MissingApiKeyError } from "./errors";
 import type { LlmClient } from "./llm/client";
 import { answersRoutes } from "./routes/answers";
+import { mapRoutes } from "./routes/map";
 import { MAX_RESUME_BYTES, profileRoutes } from "./routes/profile";
 import { settingsRoutes } from "./routes/settings";
 import { tokensMatch } from "./token";
@@ -79,7 +80,9 @@ export async function buildApp({
           retryAfterSeconds: err.retryAfterSeconds ?? null,
         });
       }
-      return reply.code(502).send({ error: "llm_error", status: err.status });
+      return reply
+        .code(502)
+        .send({ error: "llm_error", status: err.status, providerCode: err.providerCode ?? null });
     }
     const e = err as { statusCode?: number; code?: string; message?: string };
     if (e.statusCode && e.statusCode < 500) {
@@ -93,6 +96,7 @@ export async function buildApp({
   settingsRoutes(app, deps);
   answersRoutes(app, deps);
   profileRoutes(app, deps);
+  mapRoutes(app, deps);
 
   return app;
 }

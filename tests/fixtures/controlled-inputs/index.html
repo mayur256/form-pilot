@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><title>Backend Engineer at Controlco - Careers</title></head><body>
+<h1>Join Controlco</h1>
+<form onsubmit="window.__submits = (window.__submits || 0) + 1; return false;">
+  <p><label for="n">Full name</label><input id="n" name="full_name"></p>
+  <p><label for="e">Email</label><input id="e" name="email" type="email"></p>
+  <p><label for="p">Phone</label><input id="p" name="phone" type="tel"></p>
+  <button type="submit">Submit</button>
+</form>
+<script>
+  // Like a stubborn React controlled input: model state only changes on real typing (InputEvent);
+  // any programmatic write that fires a plain Event is reverted on the spot.
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+  let model = "";
+  const n = document.getElementById("n");
+  n.addEventListener("input", (e) => {
+    if (e instanceof InputEvent) model = n.value;
+    else set.call(n, model);
+  });
+  // Validate on blur: an invalid email is cleared, a valid one stays.
+  const em = document.getElementById("e");
+  em.addEventListener("blur", () => {
+    if (!/@/.test(em.value)) set.call(em, "");
+  });
+</script>
+</body></html>

@@ -17,7 +17,7 @@ pnpm dev
 ```
 Load `apps/extension/.output/chrome-mv3-dev` (from `pnpm dev`) or `apps/extension/.output/chrome-mv3` (from `pnpm build`) as an unpacked extension (`chrome://extensions` → Developer mode → Load unpacked). It loads into your real Chrome profile, not a throwaway one. Open the side panel (toolbar icon or `Alt+Shift+F`), paste the server token (printed when the server starts; also saved at `apps/server/data/token`), upload your resume, and fill in the answer bank.
 
-> Status: milestone M0 (scaffold). `pnpm db:migrate`, `pnpm test:e2e` and `pnpm eval` are placeholders until M1/M3. See `docs/TASKS.md`.
+> Status: M0–M2 built; M3 (mapping + fill) built and awaiting a live `pnpm eval` run. `pnpm eval` calls the Groq API (about 3k tokens per run; not in CI). See `docs/TASKS.md`.
 
 ## Supported platforms
 Generic engine works on most forms. Dedicated adapters (in progress): Greenhouse, Lever, Ashby, Workday, iCIMS, SmartRecruiters, LinkedIn Easy Apply, Naukri, Taleo, SuccessFactors.

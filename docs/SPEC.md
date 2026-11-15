@@ -257,6 +257,8 @@ Heuristics, in order: ATS adapter selector → element containing headings like 
 6. Merge, validate with zod, enforce option membership (see 7.4), return `FillPlan`.
 
 ### 7.2 Structured output
+> M3 implementation notes: request is `{job, fields, applicationId?, overwrite}`, response is `FillPlan` + `applicationId`; the cache pass and writing pass land in M5 (D-032); the rule pass also covers city/state/country/zip, and EEO fields are resolved from `fillEEO` without the LLM (D-030). Provider is Groq (D-029): forced tool call, `submit_fill_plan` wraps `decisions`.
+
 Use a single tool `submit_fill_plan` whose `input_schema` is the JSON Schema of `FillPlan.decisions`, with `tool_choice: { type: "tool", name: "submit_fill_plan" }`. Parse `tool_use.input` and validate with zod. On validation failure, retry once with the error appended.
 
 ### 7.3 Mapping system prompt (starting point — tune in `apps/server/src/llm/prompts.ts`)

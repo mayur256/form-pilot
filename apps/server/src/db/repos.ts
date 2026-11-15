@@ -139,3 +139,48 @@ export function tokensUsedByApplication(db: Db, applicationId: number): number {
     .all();
   return r?.n ?? 0;
 }
+
+// ── applications (SPEC §5.6) ─────────────────────────────────────────────────
+export interface ApplicationInput {
+  url: string;
+  domain: string;
+  company?: string | undefined;
+  role?: string | undefined;
+}
+
+export function createApplication(db: Db, a: ApplicationInput): number {
+  const row = db
+    .insert(t.applications)
+    .values({
+      url: a.url,
+      domain: a.domain,
+      company: a.company ?? null,
+      role: a.role ?? null,
+      startedAt: now(),
+    })
+    .returning({ id: t.applications.id })
+    .get();
+  return row.id;
+}
+
+export function applicationExists(db: Db, id: number): boolean {
+  return (
+    db.select({ id: t.applications.id }).from(t.applications).where(eq(t.applications.id, id)).all()
+      .length > 0
+  );
+}
+
+export function updateApplicationStats(
+  db: Db,
+  id: number,
+  s: { fieldsTotal: number; fieldsFilled: number },
+): void {
+  db.update(t.applications)
+    .set({
+      fieldsTotal: s.fieldsTotal,
+      fieldsFilled: s.fieldsFilled,
+      tokens: tokensUsedByApplication(db, id),
+    })
+    .where(eq(t.applications.id, id))
+    .run();
+}

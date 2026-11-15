@@ -1,7 +1,9 @@
+import { registerFillHandler } from "../src/fill-background";
 import { registerScanHandler } from "../src/scan-background";
 
 export default defineBackground(() => {
   registerScanHandler();
+  registerFillHandler();
 
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 

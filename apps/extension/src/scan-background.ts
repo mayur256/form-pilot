@@ -86,16 +86,45 @@ export function aggregate(
   };
 }
 
-const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
+export const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
   Promise.race([
     p,
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), ms)),
   ]);
 
-async function resolveTab(tabId: number | undefined): Promise<chrome.tabs.Tab | undefined> {
+export async function resolveTab(tabId: number | undefined): Promise<chrome.tabs.Tab | undefined> {
   if (tabId !== undefined) return chrome.tabs.get(tabId).catch(() => undefined);
   const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
   return tab;
+}
+
+/** Injects the content script into every frame (re-injection is a no-op); falls back to the top frame. */
+export async function injectContent(
+  tabId: number,
+): Promise<
+  | { ok: true; frameIds: number[]; warnings: string[] }
+  | { ok: false; code: ScanErrorCode; message: string }
+> {
+  try {
+    const injected = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      files: [CONTENT_SCRIPT_FILE],
+    });
+    return { ok: true, frameIds: injected.map((r) => r.frameId), warnings: [] };
+  } catch (allFramesError) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT_FILE] });
+      return {
+        ok: true,
+        frameIds: [0],
+        warnings: [
+          "Only the top frame could be scanned; embedded frames need access too. Click the extension icon on this tab and scan again.",
+        ],
+      };
+    } catch {
+      return { ok: false, ...classifyInjectionError(allFramesError) };
+    }
+  }
 }
 
 export async function runScan(tabId?: number): Promise<ScanResponse> {
@@ -104,26 +133,9 @@ export async function runScan(tabId?: number): Promise<ScanResponse> {
     return { ok: false, code: "no_tab", message: "No active tab to scan." };
   const id = tab.id;
 
-  const warnings: string[] = [];
-  let frameIds: number[];
-  try {
-    const injected = await chrome.scripting.executeScript({
-      target: { tabId: id, allFrames: true },
-      files: [CONTENT_SCRIPT_FILE],
-    });
-    frameIds = injected.map((r) => r.frameId);
-  } catch (allFramesError) {
-    try {
-      await chrome.scripting.executeScript({ target: { tabId: id }, files: [CONTENT_SCRIPT_FILE] });
-      frameIds = [0];
-      warnings.push(
-        "Only the top frame could be scanned; embedded frames need access too. Click the extension icon on this tab and scan again.",
-      );
-    } catch {
-      const { code, message } = classifyInjectionError(allFramesError);
-      return { ok: false, code, message };
-    }
-  }
+  const injection = await injectContent(id);
+  if (!injection.ok) return injection;
+  const { frameIds, warnings } = injection;
 
   const results = await Promise.all(
     frameIds.map(async (frameId): Promise<FrameResult> => {

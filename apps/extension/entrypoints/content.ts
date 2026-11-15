@@ -1,6 +1,15 @@
 import { ElementRegistry, scanFrame } from "../src/extract";
 import { scrapeJob } from "../src/jd/scrape";
-import { FrameScanRequestSchema, type FrameScanResponse } from "../src/messaging";
+import { clearHighlights, flash } from "../src/fill/highlight";
+import { fillItems } from "../src/fill/filler";
+import {
+  FrameClearRequestSchema,
+  FrameFillRequestSchema,
+  FrameFlashRequestSchema,
+  FrameScanRequestSchema,
+  type FrameFillResponse,
+  type FrameScanResponse,
+} from "../src/messaging";
 
 const LOADED = "__jobAutofillLoaded";
 
@@ -18,18 +27,42 @@ export default defineContentScript({
 
     const registry = new ElementRegistry();
     chrome.runtime.onMessage.addListener((raw, _sender, sendResponse) => {
-      const msg = FrameScanRequestSchema.safeParse(raw);
-      if (!msg.success) return false;
-      const { fields, unreadableShadowHosts } = scanFrame({ frameId: msg.data.frameId, registry });
-      const response: FrameScanResponse = {
-        fields,
-        unreadableShadowHosts,
-        url: location.href,
-        ...(window.top === window
-          ? { job: scrapeJob(document, location.href), title: document.title }
-          : {}),
-      };
-      sendResponse(response);
+      const scan = FrameScanRequestSchema.safeParse(raw);
+      if (scan.success) {
+        const { fields, unreadableShadowHosts } = scanFrame({
+          frameId: scan.data.frameId,
+          registry,
+        });
+        const response: FrameScanResponse = {
+          fields,
+          unreadableShadowHosts,
+          url: location.href,
+          ...(window.top === window
+            ? { job: scrapeJob(document, location.href), title: document.title }
+            : {}),
+        };
+        sendResponse(response);
+        return false;
+      }
+      const fill = FrameFillRequestSchema.safeParse(raw);
+      if (fill.success) {
+        void fillItems(fill.data.items, { registry, resume: fill.data.resume }).then((results) => {
+          sendResponse({ results } satisfies FrameFillResponse);
+        });
+        return true; // async
+      }
+      const flashReq = FrameFlashRequestSchema.safeParse(raw);
+      if (flashReq.success) {
+        const el = registry.get(flashReq.data.fieldId);
+        if (el) flash(el);
+        sendResponse({ ok: true });
+        return false;
+      }
+      if (FrameClearRequestSchema.safeParse(raw).success) {
+        clearHighlights();
+        sendResponse({ ok: true });
+        return false;
+      }
       return false;
     });
   },

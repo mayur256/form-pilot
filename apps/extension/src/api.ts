@@ -3,8 +3,11 @@ import {
   AnswerSchema,
   ProfileSchema,
   SettingsSchema,
+  MapResponseSchema,
   type Answer,
   type AnswerInput,
+  type MapRequest,
+  type MapResponse,
   type Profile,
   type ProfileContent,
   type Settings,
@@ -16,6 +19,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Extra fields from the server's error body (cap scope, retry hint…). */
+    readonly details: Record<string, unknown> = {},
   ) {
     super(message);
     this.name = "ApiError";
@@ -26,12 +31,23 @@ export class ApiError extends Error {
 export function describeApiError(err: unknown): string {
   if (!(err instanceof ApiError)) return err instanceof Error ? err.message : "Unknown error";
   switch (err.code) {
-    case "cap_exceeded":
-      return "Token cap reached. Raise the cap in Settings or wait until tomorrow.";
+    case "cap_exceeded": {
+      const { scope, used, cap } = err.details;
+      const where = scope === "application" ? "for this application" : "for today";
+      return `Token cap reached ${where}${typeof used === "number" && typeof cap === "number" ? ` (${used} of ${cap})` : ""}. Raise the cap in Settings or wait.`;
+    }
+    case "provider_rate_limited": {
+      const s = err.details.retryAfterSeconds;
+      return `The model provider's rate limit was hit. ${typeof s === "number" ? `Try again in ${s}s.` : "Try again shortly."} Nothing was retried automatically to save quota.`;
+    }
+    case "no_profile":
+      return "Upload and parse your resume in the Profile tab first.";
     case "no_api_key":
       return "The server has no API key configured. Add it to apps/server/.env and restart.";
-    case "llm_error":
-      return "The model API rejected the request (check the API key and model IDs).";
+    case "llm_error": {
+      const c = err.details.providerCode;
+      return `The model API rejected the request${typeof c === "string" ? ` (${c})` : ""}. Check the API key and the model IDs in apps/server/.env.`;
+    }
     case "llm_invalid_output":
       return "The model returned data that failed validation twice. Try again.";
     case "not_a_pdf":
@@ -57,6 +73,9 @@ export interface Api {
   createAnswer(a: AnswerInput): Promise<Answer>;
   updateAnswer(id: string, a: AnswerInput): Promise<Answer>;
   deleteAnswer(id: string): Promise<void>;
+  map(req: MapRequest): Promise<MapResponse>;
+  /** Resume bytes for file inputs, base64 so they can cross extension messaging. */
+  getResume(): Promise<{ base64: string; name: string; mime: string } | null>;
 }
 
 export function createApi(opts: { baseUrl: string; token: string; fetchFn?: typeof fetch }): Api {
@@ -73,11 +92,12 @@ export function createApi(opts: { baseUrl: string; token: string; fetchFn?: type
     const res = await doFetch(new URL(path, opts.baseUrl), { ...init, headers });
     if (allow404 && res.status === 404) return null;
     if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       throw new ApiError(
         res.status,
-        body.error ?? "http_error",
-        body.message ?? `Request failed (${res.status})`,
+        typeof body.error === "string" ? body.error : "http_error",
+        typeof body.message === "string" ? body.message : `Request failed (${res.status})`,
+        body,
       );
     }
     return res;
@@ -107,6 +127,21 @@ export function createApi(opts: { baseUrl: string; token: string; fetchFn?: type
     updateAnswer: (id, a) => json(AnswerSchema, `/answers/${id}`, send("PUT", a)),
     async deleteAnswer(id) {
       await call(`/answers/${id}`, { method: "DELETE" });
+    },
+    map: (req) => json(MapResponseSchema, "/map", send("POST", req)),
+    async getResume() {
+      const res = await call("/profile/resume", {}, true);
+      if (!res) return null;
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      return {
+        base64: btoa(bin),
+        name: "Resume.pdf",
+        mime: res.headers.get("content-type") ?? "application/pdf",
+      };
     },
   };
 }

@@ -119,7 +119,7 @@ export function App() {
             </button>
           ))}
         </div>
-        {tab === "Scan" && <ScanTab />}
+        {tab === "Scan" && <ScanTab api={api && status?.state === "ok" ? api : undefined} />}
         {tab !== "Scan" && !(api && status?.state === "ok") && (
           <p className="text-neutral-600">Connect to the server above to use this tab.</p>
         )}

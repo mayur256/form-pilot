@@ -29,6 +29,8 @@ export class LlmHttpError extends Error {
   constructor(
     readonly status: number,
     readonly retryAfterSeconds?: number,
+    /** Provider's short machine code (e.g. "model_not_found"); never free text. */
+    readonly providerCode?: string,
   ) {
     super(`LLM provider returned HTTP ${status}`);
     this.name = "LlmHttpError";

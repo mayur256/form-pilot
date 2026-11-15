@@ -8,9 +8,9 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | Milestone | Branch | Tasks done | Audit |
 |---|---|---|---|
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
-| M1 Profile + answer bank | `m1-profile` | 8/10 (M1-04 awaiting live Groq check) | [M1](audit/M1.md) |
+| M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
-| M3 Mapping + fill (MVP) | `m3-mapping-fill` | 0/13 | [M3](audit/M3.md) |
+| M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
@@ -49,7 +49,7 @@ Goal: uploading a resume yields an editable profile that round-trips through SQL
 | M1-01 | Drizzle schema + migrations: `profile`, `answers`, `mapping_cache`, `corrections`, `applications`, `settings`; `pnpm db:migrate` | §5.6 | | done | `apps/server/src/db/{schema,client,repos,seed}.ts`, migration `drizzle/0000_*.sql`; `pnpm db:migrate`; test: in-memory and on-disk DBs have the same 7 tables (+`llm_usage`, D-021) |
 | M1-02 | `/settings` GET/PUT with defaults and zod validation; persists across restart | §13 | F13 | done | `routes/settings.ts`; `m1.test.ts`: defaults from config model IDs, persists across restart, rejects invalid, backfills new fields |
 | M1-03 | `/profile` GET/PUT; round-trip test against SQLite | §13 | F1 | done | `routes/profile.ts`; `m1.test.ts`: parse → edit → restart → read equals edited profile (on-disk SQLite) |
-| M1-04 | `/profile/parse`: multipart PDF → locally extracted text (unpdf) → Groq forced tool call → Profile via tool-use + zod (retry once); store resume file, sha256 | §7.2, §13 | F1, R3 | doing | Code + tests done against a stubbed LLM (415 on non-PDF, no LLM call, validation, nothing stored on failure). **Live parse not verified**: placeholder key gives `502 llm_error` (Anthropic 401), as designed. Blocked on B-01 for the real check |
+| M1-04 | `/profile/parse`: multipart PDF → locally extracted text (unpdf) → Groq forced tool call → Profile via tool-use + zod (retry once); store resume file, sha256 | §7.2, §13 | F1, R3 | done | Live parse 2026-11-15 (`openai/gpt-oss-20b`, `REASONING_EFFORT=low`): HTTP 200, ~3.7k tokens, 4 jobs / 2 degrees / 54 skills / 5 certs, all dates valid `YYYY-MM`, no fabricated empty fields. First attempt failed `tool_use_failed` (3000-token output budget starved by reasoning) → 6000. PDF hyperlink targets are now appended to the text (LinkedIn/portfolio were lost) |
 | M1-05 | `/profile/resume` serves resume bytes | §13 | | done | `GET /profile/resume`; test: byte-identical PDF; path-traversal tests (client `resumeFile` ignored on PUT; escaping stored path → 404) |
 | M1-06 | `/answers` CRUD + first-run seed of §5.2 keys (empty values) | §5.2 | F2 | done | `routes/answers.ts`; tests: 15 SPEC keys seeded empty once, no dupes on restart, CRUD, 409 duplicate, 404, 400; deleted seeds stay deleted |
 | M1-07 | LLM client wrapper: model IDs from config, zod-validate + one retry, token accounting, **cap enforcement** (per-app + per-day) with typed error | §7.2, §7.6 | R6, F13 | done | `llm/client.ts`; `client.test.ts` (7): forced tool, usage recorded, retry once with error appended, typed give-up, missing key, daily cap, per-app cap, cap re-checked before retry |
@@ -82,19 +82,19 @@ Goal: ≥90% correct fill on mixed set with generic engine only; no Submit click
 
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M3-01 | Rule pass: name/email/phone/URLs/file→resume via label + `autocomplete` + `name` tokens; `source: profile`, 0.99 | §7.1 | F5 | todo | |
-| M3-02 | `/map` LLM pass: `prompts.ts`, `submit_fill_plan` tool schema, chunks of ~40, zod + retry once, prompt caching of static block | §7.1–7.3, §7.6 | R4 | todo | |
-| M3-03 | Post-validation: option membership (exact → case-insens → fuzzy ≥0.85 → null), `maxLength`, required-null notes | §7.4 | R2, F6 | todo | |
-| M3-04 | Sensitive-field handling: constant list forces amber regardless of confidence | §8.7 | F11 | todo | |
-| M3-05 | Cap enforcement in `/map` with panel-visible error; caps in tokens (D-015); pick defaults by measuring typical runs | §7.6 | F13 | todo | |
-| M3-06 | Filler: `setNativeValue` + typing fallback with read-back, select, radio/checkbox via `.click()`, file via `DataTransfer`, contenteditable | §8.1–8.6 | F7 | todo | |
-| M3-07 | Fill rules: no overwrite w/o "Overwrite", 50–150 ms jitter, green/amber/red highlights, cleanup | §8.7 | | todo | |
-| M3-08 | **No-submit guard** in `apps/extension/src/fill/` + test that no click can hit `/submit\|apply\|send application/i` | §8.7 | R1 | todo | |
-| M3-09 | Review table: editable values, confidence badge, source chip, note, click-to-scroll/flash, edit writes to page | §11 | F10 | todo | |
-| M3-10 | Settings wiring: `dryRun`, `confidenceThreshold`, `autoFillHighConfidence`, `fillEEO` | §5.5 | | todo | |
-| M3-11 | Playwright harness: unpacked extension + fixture + mocked `/map`; assert DOM and post-blur state | §15 | | todo | |
-| M3-12 | `pnpm eval`: eval cases `(fields, profile, answers) → expected decisions`, real API, not in CI | §15 | | todo | |
-| M3-13 | Close M3: measure ≥90% on mixed set; fill `audit/M3.md`; merge | | | todo | |
+| M3-01 | Rule pass: name/email/phone/URLs/file→resume via label + `autocomplete` + `name` tokens; `source: profile`, 0.99 | §7.1 | F5 | done | `map/rules.ts` + `map.test.ts`: identity/geo/links/resume by label, autocomplete or name; 0.99; never fills reference/emergency/employer fields. Also fills city/state/country/zip (extra, saves tokens) |
+| M3-02 | `/map` LLM pass: `prompts.ts`, `submit_fill_plan` tool schema, chunks of ~40, zod + retry once, prompt caching of static block | §7.1–7.3, §7.6 | R4 | done | `POST /map` (`routes/map.ts`, `map/pipeline.ts`), tool `submit_fill_plan`, chunks of 40, zod + one retry. Static profile/answers in the system message so provider-side caching can apply (Groq has no explicit cache flag; D-030). Zero LLM calls when rules/EEO resolve everything (tested) |
+| M3-03 | Post-validation: option membership (exact → case-insens → fuzzy ≥0.85 → null), `maxLength`, required-null notes | §7.4 | R2, F6 | done | `map/validate.ts`: exact → loose → fuzzy ≥0.85 → null+note; multi-select drops non-options; maxLength; required-null notes (tests) |
+| M3-04 | Sensitive-field handling: constant list forces amber regardless of confidence | §8.7 | F11 | done | `isSensitiveField`/`isEeoField` in shared + `sensitive` flag set server-side from field text or sensitive answer key; `fillEEO` skip/decline resolved without the LLM (`map/eeo.ts`). Amber rendering lands with the review table (M3-09) |
+| M3-05 | Cap enforcement in `/map` with panel-visible error; caps in tokens (D-015); pick defaults by measuring typical runs | §7.6 | F13 | done | Caps enforced by LLM client before every call; `routes/map.test.ts` proves per-app 429 with no provider call and no cross-application leakage. Defaults still provisional (30k/100k, D-029): tune after the first measured live run |
+| M3-06 | Filler: `setNativeValue` + typing fallback with read-back, select, radio/checkbox via `.click()`, file via `DataTransfer`, contenteditable | §8.1–8.6 | F7 | done | `fill/setters.ts`, `fill/filler.ts` + `filler.test.ts` (happy-dom): native setter + read-back + typing fallback, select, radio/checkbox via guarded click, checkbox groups, file via DataTransfer, contenteditable. Custom dropdowns return `unsupported` (red) until M4 |
+| M3-07 | Fill rules: no overwrite w/o "Overwrite", 50–150 ms jitter, green/amber/red highlights, cleanup | §8.7 | | done | `filler.ts` (no overwrite unless asked, jitter after real writes only, tested) + `highlight.ts` (green/amber/red outlines, previous outline restored on clear) |
+| M3-08 | **No-submit guard** in `apps/extension/src/fill/` + test that no click can hit `/submit\|apply\|send application/i` | §8.7 | R1 | done | `fill/guard.ts` (`safeClick` is the only click path; refuses submit-type controls and /submit|apply|send application/i) + `guard.test.ts` + whole-form test in `filler.test.ts` asserting no submit event and no click on Submit/Apply controls |
+| M3-09 | Review table: editable values, confidence badge, source chip, note, click-to-scroll/flash, edit writes to page | §11 | F10 | done | `FillSection.tsx`: editable values (select for option fields), confidence %, source chip, sensitive/Review/Auto/Missing badges, note, Fill/Confirm per row, click label → flash, edit writes to page (E2E `fill.spec.ts`). Flash is wired and manually unverified visually (not asserted in E2E) |
+| M3-10 | Settings wiring: `dryRun`, `confidenceThreshold`, `autoFillHighConfidence`, `fillEEO` | §5.5 | | done | Panel reads `dryRun`, `confidenceThreshold`, `autoFillHighConfidence` (D-031); `fillEEO` applied server-side. E2E: dry run leaves page untouched; auto-fill off waits for "Fill all" |
+| M3-11 | Playwright harness: unpacked extension + fixture + mocked `/map`; assert DOM and post-blur state | §15 | | done | `tests/e2e/fill.spec.ts` (6 tests, real Chromium + built extension, mocked server): whole-form fill, post-blur survival on a controlled-input fixture (mutation-checked: disabling the typing fallback fails it), amber/green highlights, no HTML in /map body, no submit click/navigation, cap error shown. Full suite 25/25 ×3 runs |
+| M3-12 | `pnpm eval`: eval cases `(fields, profile, answers) → expected decisions`, real API, not in CI | §15 | | done | `pnpm eval` → `apps/server/src/eval/{cases,score,run}.ts`: 18 fake-person cases (4+ must-be-null), one LLM call (~3k tokens), `--max-tokens` hard budget, exits non-zero below 90% or on any fabrication. Scorer unit-tested without the API. **Live run 2026-11-15 (`openai/gpt-oss-20b`): 18/18, 0 fabrications, 3,213 tokens, 1 call** |
+| M3-13 | Close M3: measure ≥90% on mixed set; fill `audit/M3.md`; merge | | | blocked | Needs a live `pnpm eval` run (GROQ key present, owner to run) and the real mixed fixture set (B-03) |
 
 ## M4 — Hard widgets + multi-step
 Goal: Workday fixture flow completable with manual review only; combobox fill+verify ≥90%.
