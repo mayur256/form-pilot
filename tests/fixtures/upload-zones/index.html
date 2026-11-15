@@ -1,0 +1,18 @@
+<!doctype html>
+<html><head><title>Upload zones - Careers</title>
+<style>.dropzone{border:2px dashed #888;padding:24px;margin:16px;width:320px}</style></head><body>
+<h1>Upload zones</h1>
+<!-- A: react-dropzone style. Hidden input; the page reacts to the input's change event. -->
+<div class="dropzone" id="zoneA"><span id="msgA">Drag your resume here or click</span><input type="file" id="fileA" style="display:none"></div>
+<!-- B: drop-only. A hidden input exists but nothing listens to it; only drop events are handled. -->
+<div class="upload-area dropzone" id="zoneB"><span id="msgB">Drop your CV here</span><input type="file" id="fileB" style="display:none"></div>
+<script>
+  window.__uploads = { A: [], B: [] };
+  const a = document.getElementById("fileA");
+  a.addEventListener("change", () => { for (const f of a.files) { window.__uploads.A.push(f.name); document.getElementById("msgA").textContent = f.name; } });
+  const z = document.getElementById("zoneB");
+  z.addEventListener("dragover", (e) => e.preventDefault());
+  z.addEventListener("drop", (e) => { e.preventDefault(); for (const f of e.dataTransfer.files) { window.__uploads.B.push(f.name); document.getElementById("msgB").textContent = f.name; } });
+</script>
+<form onsubmit="window.__submits=(window.__submits||0)+1;return false"><button type="submit">Submit</button></form>
+</body></html>

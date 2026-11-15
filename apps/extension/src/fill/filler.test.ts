@@ -335,3 +335,68 @@ describe("ARIA radio / checkbox widgets and custom dropdowns", () => {
     expect(t.textContent).toBe("Home");
   });
 });
+
+describe("dates and drag-and-drop upload zones (M4-03, M4-04)", () => {
+  it("flags a calendar-only (read-only) date input instead of typing into it", async () => {
+    document.body.innerHTML = `<input id="d" readonly>`;
+    registry.set("f0_1", $("d"));
+    const r = await fillItem(item({ fieldId: "f0_1", type: "date", value: "2026-01-05" }), ctx());
+    expect(r.status).toBe("unsupported");
+    expect(r.detail).toMatch(/Calendar-only/);
+    expect($<HTMLInputElement>("d").value).toBe("");
+    expect($("d").getAttribute("data-job-autofill-highlight")).toBe("red");
+  });
+
+  it("types a hinted date into a text input", async () => {
+    document.body.innerHTML = `<input id="d" placeholder="MM/DD/YYYY">`;
+    registry.set("f0_1", $("d"));
+    const r = await fillItem(item({ fieldId: "f0_1", type: "text", value: "05/17/1990" }), ctx());
+    expect(r.status).toBe("filled");
+    expect($<HTMLInputElement>("d").value).toBe("05/17/1990");
+  });
+
+  const resume = { base64: btoa("%PDF-1.4"), name: "Resume.pdf", mime: "application/pdf" };
+  const fileItem = () => item({ fieldId: "f0_1", type: "file", value: true });
+  // happy-dom has no layout, so a hidden input is "hidden" via display:none here.
+  const hiddenCtx = () => ctx({ resume, combo: { checkSize: false } });
+
+  it("a drop zone that reacts to the input's change event gets no extra drop (no double upload)", async () => {
+    document.body.innerHTML = `<div class="dropzone" id="z"><span id="msg">Drop your file</span><input type="file" id="f" style="display:none"></div>`;
+    $("f").addEventListener("change", () => {
+      $("msg").textContent = $<HTMLInputElement>("f").files?.[0]?.name ?? "";
+    });
+    const drops: Event[] = [];
+    $("z").addEventListener("drop", (e) => drops.push(e));
+    registry.set("f0_1", $("f"));
+    const r = await fillItem(fileItem(), hiddenCtx());
+    expect(r.status).toBe("filled");
+    expect($("msg").textContent).toBe("Resume.pdf");
+    expect(drops).toHaveLength(0);
+  });
+
+  it("a drop zone that only understands drop events receives the file by drag-and-drop", async () => {
+    document.body.innerHTML = `<div class="upload-area" id="z"><span id="msg">Drag a file here</span><input type="file" id="f" style="display:none"></div>`;
+    const dropped: string[] = [];
+    $("z").addEventListener("drop", (e) => {
+      const f = (e as unknown as { dataTransfer: DataTransfer }).dataTransfer.files[0];
+      if (f) {
+        dropped.push(f.name);
+        $("msg").textContent = f.name;
+      }
+    });
+    registry.set("f0_1", $("f"));
+    const r = await fillItem(fileItem(), hiddenCtx());
+    expect(r.status).toBe("filled");
+    expect(dropped).toEqual(["Resume.pdf"]);
+  });
+
+  it("a visible file input just gets the change event", async () => {
+    document.body.innerHTML = `<div class="dropzone" id="z"><input type="file" id="f"></div>`;
+    const drops: Event[] = [];
+    $("z").addEventListener("drop", (e) => drops.push(e));
+    registry.set("f0_1", $("f"));
+    const r = await fillItem(fileItem(), ctx({ resume, combo: { checkSize: false } }));
+    expect(r.status).toBe("filled");
+    expect(drops).toHaveLength(0);
+  });
+});

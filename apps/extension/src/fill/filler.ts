@@ -1,10 +1,11 @@
 import type { ElementRegistry } from "../extract";
 import type { FillItem, FillResult, ResumePayload } from "../messaging";
+import { isVisible } from "../extract/visibility";
 import { selectComboboxOption, type ComboEnv } from "./combobox";
 import { ForbiddenClickError, safeClick } from "./guard";
 import { highlight } from "./highlight";
 import {
-  attachFile,
+  attachFileOrDrop,
   base64ToBytes,
   setRichText,
   setSelect,
@@ -52,7 +53,16 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     if (nonEmpty((el.files?.length ?? 0) > 0)) return result(item, "skipped_filled");
     if (value !== true) return result(item, "failed", "Nothing to attach");
     if (!ctx.resume) return result(item, "failed", "Resume not loaded");
-    const ok = attachFile(el, base64ToBytes(ctx.resume.base64), ctx.resume.name, ctx.resume.mime);
+    const ok = await attachFileOrDrop(
+      el,
+      base64ToBytes(ctx.resume.base64),
+      ctx.resume.name,
+      ctx.resume.mime,
+      {
+        inputVisible: isVisible(el, { checkSize: ctx.combo?.checkSize ?? true }),
+        ...(ctx.sleep ? { sleep: ctx.sleep } : {}),
+      },
+    );
     return ok ? result(item, "filled") : result(item, "failed", "Site rejected the file");
   }
 
@@ -104,6 +114,15 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     TEXT_TYPES.has(type) &&
     (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
   ) {
+    if (el.readOnly) {
+      return result(
+        item,
+        "unsupported",
+        type === "date"
+          ? "Calendar-only date field: pick the date yourself"
+          : "Read-only field: fill it manually",
+      );
+    }
     if (nonEmpty(el.value.trim() !== "")) return result(item, "skipped_filled");
     const ok = await writeText(el, String(value), ctx.typingDelay);
     return ok ? result(item, "filled") : result(item, "failed", "The page rejected the value");

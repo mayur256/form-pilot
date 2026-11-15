@@ -286,3 +286,30 @@ describe("long option lists", () => {
     expect(r.decisions[0]!.value).toBe("Skill 0250"); // beyond the trimmed prompt, still a real option
   });
 });
+
+describe("date fields (SPEC §8.4)", () => {
+  const raw = (fieldId: string, value: string) => ({
+    fieldId,
+    value,
+    confidence: 0.9,
+    source: "profile" as const,
+  });
+  it("rewrites ISO to the hinted format and to YYYY-MM-DD for native date inputs", () => {
+    const text = field({ label: "Date of birth", type: "text", hint: "MM/DD/YYYY" });
+    expect(validateDecision(text, raw(text.id, "1990-05-17")).value).toBe("05/17/1990");
+    const native = field({ label: "Start date", type: "date" });
+    expect(validateDecision(native, raw(native.id, "2026-01-05")).value).toBe("2026-01-05");
+  });
+  it("never invents a day: month-only data becomes null with a note", () => {
+    const native = field({ label: "Start date", type: "date", required: true });
+    const d = validateDecision(native, raw(native.id, "2024-08"));
+    expect(d.value).toBeNull();
+    expect(d.note).toMatch(/full date/);
+    const text = field({ label: "Joined", type: "text", hint: "MM/DD/YYYY" });
+    expect(validateDecision(text, raw(text.id, "2024-08")).value).toBe("2024-08"); // left for the owner to see
+  });
+  it("leaves free text that merely mentions no date format alone", () => {
+    const f = field({ label: "Notes", type: "text" });
+    expect(validateDecision(f, raw(f.id, "2024-08-15")).value).toBe("2024-08-15");
+  });
+});

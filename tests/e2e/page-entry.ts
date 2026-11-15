@@ -23,3 +23,14 @@ g.__jobAutofillComboRead = (selector: string) => {
   if (!el) throw new Error(`no element for ${selector}`);
   return readComboboxOptions(el);
 };
+
+import { attachFileOrDrop, base64ToBytes } from "../../apps/extension/src/fill/setters";
+import { isVisible } from "../../apps/extension/src/extract/visibility";
+
+g.__jobAutofillAttach = (selector: string, b64: string) => {
+  const input = document.querySelector<HTMLInputElement>(selector);
+  if (!input) throw new Error(`no element for ${selector}`);
+  return attachFileOrDrop(input, base64ToBytes(b64), "Resume.pdf", "application/pdf", {
+    inputVisible: isVisible(input, { checkSize: true }),
+  });
+};
