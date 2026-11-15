@@ -8,8 +8,8 @@ const blankToUndefined = (v: unknown) => (typeof v === "string" && v.trim() === 
 // Model IDs live here (config) and nowhere else in logic (rule 6).
 const EnvSchema = z.object({
   GROQ_API_KEY: z.preprocess(blankToUndefined, z.string().optional()),
-  MAPPING_MODEL: z.preprocess(blankToUndefined, z.string().default("llama-3.1-8b-instant")),
-  WRITING_MODEL: z.preprocess(blankToUndefined, z.string().default("llama-3.3-70b-versatile")),
+  MAPPING_MODEL: z.preprocess(blankToUndefined, z.string().default("openai/gpt-oss-20b")),
+  WRITING_MODEL: z.preprocess(blankToUndefined, z.string().default("openai/gpt-oss-120b")),
   PORT: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(65535).default(4317)),
   DATA_DIR: z.preprocess(blankToUndefined, z.string().default("./data")),
   EXTENSION_ID: z.preprocess(blankToUndefined, z.string().optional()),

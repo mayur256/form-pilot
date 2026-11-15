@@ -42,3 +42,18 @@ describe("groq adapter", () => {
     expect(calls).toBe(1);
   });
 });
+
+describe("groq adapter error codes", () => {
+  it("keeps only a short provider code, never free text", async () => {
+    const f = (async () =>
+      new Response(
+        JSON.stringify({ error: { code: "model_not_found", message: "secret prompt echo" } }),
+        { status: 404 },
+      )) as unknown as typeof fetch;
+    const err = await createGroqApi("k", f)!
+      .create(params)
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({ status: 404, providerCode: "model_not_found" });
+    expect(JSON.stringify(err)).not.toContain("secret");
+  });
+});

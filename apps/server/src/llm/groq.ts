@@ -20,7 +20,13 @@ export function createGroqApi(
       if (!res.ok) {
         // The body can echo prompt content; keep only the status and retry hint.
         const retryAfter = Number(res.headers.get("retry-after"));
-        throw new LlmHttpError(res.status, Number.isFinite(retryAfter) ? retryAfter : undefined);
+        const body = (await res.json().catch(() => ({}))) as { error?: { code?: unknown } };
+        const code = body.error?.code;
+        throw new LlmHttpError(
+          res.status,
+          Number.isFinite(retryAfter) ? retryAfter : undefined,
+          typeof code === "string" && /^[a-z0-9_.-]{1,60}$/i.test(code) ? code : undefined,
+        );
       }
       return (await res.json()) as ChatResponse;
     },

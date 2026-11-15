@@ -80,7 +80,9 @@ export async function buildApp({
           retryAfterSeconds: err.retryAfterSeconds ?? null,
         });
       }
-      return reply.code(502).send({ error: "llm_error", status: err.status });
+      return reply
+        .code(502)
+        .send({ error: "llm_error", status: err.status, providerCode: err.providerCode ?? null });
     }
     const e = err as { statusCode?: number; code?: string; message?: string };
     if (e.statusCode && e.statusCode < 500) {

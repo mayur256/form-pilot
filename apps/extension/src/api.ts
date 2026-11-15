@@ -44,8 +44,10 @@ export function describeApiError(err: unknown): string {
       return "Upload and parse your resume in the Profile tab first.";
     case "no_api_key":
       return "The server has no API key configured. Add it to apps/server/.env and restart.";
-    case "llm_error":
-      return "The model API rejected the request (check the API key and model IDs).";
+    case "llm_error": {
+      const c = err.details.providerCode;
+      return `The model API rejected the request${typeof c === "string" ? ` (${c})` : ""}. Check the API key and the model IDs in apps/server/.env.`;
+    }
     case "llm_invalid_output":
       return "The model returned data that failed validation twice. Try again.";
     case "not_a_pdf":
