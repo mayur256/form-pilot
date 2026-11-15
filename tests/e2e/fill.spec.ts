@@ -364,3 +364,24 @@ test("two-phase dropdowns: options are read first, sent to /map, then each widge
   await panel.close();
   await page.close();
 });
+
+test("a CAPTCHA page pauses Map & fill until the owner says to continue", async () => {
+  const { page, panel } = await setup("blockers-captcha");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^\d+ fields? in/).waitFor();
+  await expect(panel.getByRole("alert").filter({ hasText: "Paused" })).toContainText("CAPTCHA");
+  await expect(panel.getByRole("alert").filter({ hasText: "Paused" })).toContainText("never does");
+  const map = panel.getByRole("button", { name: /Map/ });
+  await expect(map).toBeDisabled();
+  expect(state.mapBodies).toHaveLength(0);
+  await panel.getByLabel(/I have handled this/).check();
+  await expect(map).toBeEnabled();
+  // The page's CAPTCHA widget was never touched.
+  expect(
+    await page
+      .locator(".g-recaptcha")
+      .evaluate((el) => el.getAttribute("data-job-autofill-highlight")),
+  ).toBeNull();
+  await panel.close();
+  await page.close();
+});

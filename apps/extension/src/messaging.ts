@@ -14,6 +14,9 @@ export const ScanRequestSchema = z.object({
 });
 export type ScanRequest = z.infer<typeof ScanRequestSchema>;
 
+export const BlockerKindSchema = z.enum(["captcha", "login", "account_creation"]);
+export type BlockerKindMsg = z.infer<typeof BlockerKindSchema>;
+
 export const FrameSummarySchema = z.object({
   frameId: z.number().int(),
   url: z.string(),
@@ -32,6 +35,8 @@ export const ScanResponseSchema = z.discriminatedUnion("ok", [
     fields: z.array(FieldRecordSchema),
     frames: z.array(FrameSummarySchema),
     job: JobInfoSchema,
+    /** Pages that need the owner (sign-in, account creation, CAPTCHA): the panel pauses until handled. */
+    blockers: z.array(BlockerKindSchema),
     /** Human-readable problems that don't stop the scan (a frame we couldn't reach, closed shadow DOM…). */
     warnings: z.array(z.string()),
   }),
@@ -49,6 +54,7 @@ export type FrameScanRequest = z.infer<typeof FrameScanRequestSchema>;
 export const FrameScanResponseSchema = z.object({
   fields: z.array(FieldRecordSchema),
   unreadableShadowHosts: z.number().int().nonnegative(),
+  blockers: z.array(BlockerKindSchema).default([]),
   url: z.string(),
   /** Present only from the top frame. */
   job: JobInfoSchema.optional(),

@@ -4,6 +4,7 @@ import {
   FrameScanResponseSchema,
   ScanRequestSchema,
   type FrameScanResponse,
+  type BlockerKindMsg,
   type FrameSummary,
   type ScanErrorCode,
   type ScanResponse,
@@ -52,6 +53,7 @@ export function aggregate(
   const warnings = [...injectionWarnings];
   const fields: FieldRecord[] = [];
   const frames: FrameSummary[] = [];
+  const blockers = new Set<BlockerKindMsg>();
   let top: FrameScanResponse | undefined;
 
   for (const r of ordered) {
@@ -63,6 +65,7 @@ export function aggregate(
     }
     if (r.frameId === 0) top = r.res;
     fields.push(...r.res.fields);
+    for (const b of r.res.blockers) blockers.add(b);
     frames.push({
       frameId: r.frameId,
       url: r.res.url,
@@ -82,6 +85,7 @@ export function aggregate(
     fields,
     frames,
     job: top?.job ?? { url: page.url },
+    blockers: [...blockers],
     warnings,
   };
 }

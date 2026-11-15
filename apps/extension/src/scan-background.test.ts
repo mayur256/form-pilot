@@ -17,6 +17,7 @@ const res = (
 ): FrameScanResponse => ({
   fields: ids.map((i) => field(i, frameId)),
   unreadableShadowHosts: 0,
+  blockers: [],
   url: `https://f${frameId}.test/`,
   ...extra,
 });

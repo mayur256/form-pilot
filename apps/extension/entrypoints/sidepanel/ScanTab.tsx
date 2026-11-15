@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Api } from "../../src/api";
+import { BLOCKER_ADVICE } from "../../src/blockers";
 import { FillSection } from "./FillSection";
 import { ScanResponseSchema, type ScanResponse } from "../../src/messaging";
 import { Notice, btnCls } from "./ui";
@@ -16,6 +17,8 @@ export function ScanTab({ api }: { api: Api | undefined }) {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Ok | undefined>();
   const [scanNo, setScanNo] = useState(0);
+  /** The owner says a detected blocker is a false alarm or already handled. */
+  const [override, setOverride] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
   const scan = async () => {
@@ -32,6 +35,7 @@ export function ScanTab({ api }: { api: Api | undefined }) {
       if (parsed.data.ok) {
         setResult(parsed.data);
         setScanNo((n) => n + 1);
+        setOverride(false);
       } else {
         setResult(undefined);
         setError(parsed.data.message);
@@ -74,8 +78,29 @@ export function ScanTab({ api }: { api: Api | undefined }) {
             </Notice>
           ))}
 
+          {result.blockers.map((b) => (
+            <Notice key={b} kind="error">
+              Paused: {BLOCKER_ADVICE[b]}
+            </Notice>
+          ))}
+          {result.blockers.length > 0 && (
+            <label className="flex items-center gap-1">
+              <input
+                type="checkbox"
+                checked={override}
+                onChange={(e) => setOverride(e.target.checked)}
+              />
+              I have handled this (or it is a false alarm): continue anyway
+            </label>
+          )}
           {api ? (
-            <FillSection key={scanNo} api={api} scan={result} tabId={debugTabId()} />
+            <FillSection
+              key={scanNo}
+              api={api}
+              scan={result}
+              tabId={debugTabId()}
+              paused={result.blockers.length > 0 && !override}
+            />
           ) : (
             <Notice kind="error">Connect to the server (token above) to map and fill.</Notice>
           )}

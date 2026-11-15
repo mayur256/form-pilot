@@ -165,3 +165,63 @@ test("Scan tab shows job, field count, frames, warnings and fields", async () =>
   await panel.close();
   await fixture.close();
 });
+
+const BLOCKER_FIXTURES: Record<string, string[]> = {
+  "blockers-login": ["login"],
+  "blockers-signup": ["account_creation"],
+  "blockers-captcha": ["captcha"],
+};
+const NORMAL_FIXTURES = [
+  "plain-html",
+  "greenhouse-style",
+  "lever-style",
+  "workday-style",
+  "react-widgets",
+  "shadow-dom",
+  "weak-labels",
+  "iframe-embed",
+  "closed-shadow",
+  "controlled-inputs",
+  "combobox-widgets",
+  "upload-zones",
+];
+
+for (const [name, want] of Object.entries(BLOCKER_FIXTURES)) {
+  test(`scan flags ${name} as ${want.join("+")} (rule 7: pause, never interact)`, async () => {
+    const fixture = await openFixture(name);
+    const { panel, tabId } = await panelFor(fixture.url());
+    const res = ScanResponseSchema.parse(
+      await panel.evaluate((id) => chrome.runtime.sendMessage({ type: "scan", tabId: id }), tabId),
+    );
+    if (!res.ok) throw new Error(res.message);
+    expect([...res.blockers].sort()).toEqual([...want].sort());
+    await panel.close();
+    await fixture.close();
+  });
+}
+
+test("a visible 'Create a password' field pauses as account creation (visibility-traps)", async () => {
+  const fixture = await openFixture("visibility-traps");
+  const { panel, tabId } = await panelFor(fixture.url());
+  const res = ScanResponseSchema.parse(
+    await panel.evaluate((id) => chrome.runtime.sendMessage({ type: "scan", tabId: id }), tabId),
+  );
+  if (!res.ok) throw new Error(res.message);
+  expect(res.blockers).toEqual(["account_creation"]);
+  await panel.close();
+  await fixture.close();
+});
+
+test("no false alarms: none of the ordinary fixtures is flagged as a blocker", async () => {
+  for (const name of NORMAL_FIXTURES) {
+    const fixture = await openFixture(name);
+    const { panel, tabId } = await panelFor(fixture.url());
+    const res = ScanResponseSchema.parse(
+      await panel.evaluate((id) => chrome.runtime.sendMessage({ type: "scan", tabId: id }), tabId),
+    );
+    if (!res.ok) throw new Error(res.message);
+    expect(res.blockers, name).toEqual([]);
+    await panel.close();
+    await fixture.close();
+  }
+});

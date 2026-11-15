@@ -11,7 +11,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
-| M4 Hard widgets + multi-step | `m4-widgets-steps` | 4/8 | [M4](audit/M4.md) |
+| M4 Hard widgets + multi-step | `m4-widgets-steps` | 5/8 | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
 | M7 Batch (optional) | `m7-batch` | 0/2 | [M7](audit/M7.md) |
@@ -106,7 +106,7 @@ Goal: Workday fixture flow completable with manual review only; combobox fill+ve
 | M4-03 | Date handling: type in hinted format; flag calendar-only widgets | §8.4 | | done | `packages/shared/src/dates.ts` (`formatDateForField`: ISO → hinted format, native `date` → YYYY-MM-DD, **never invents a missing day**) wired into server validation; filler flags read-only/calendar-only inputs as unsupported (red) instead of typing. Tests in shared, `map.test.ts`, `filler.test.ts` |
 | M4-04 | Drag-and-drop upload zones | §8.5 | | done | `attachFileOrDrop`: `change` first, then dragenter/dragover/drop only when a hidden input's zone shows no DOM reaction (MutationObserver) so there is no double upload. Unit tests (both zone styles + visible input) and real-Chromium `uploads.spec.ts` (React-dropzone-style and drop-only) |
 | M4-05 | Step watcher: MutationObserver + history patch, 500 ms debounce, "New step detected"; `autoAdvanceSteps` clicks Next/Continue, never Submit | §9 | F9, R1 | todo | |
-| M4-06 | Login / CAPTCHA / account-creation detection → pause and hand control to user (no evasion) | §1, §18 | R7 | todo | |
+| M4-06 | Login / CAPTCHA / account-creation detection → pause and hand control to user (no evasion) | §1, §18 | R7 | done | `src/blockers.ts` detects visible CAPTCHAs (incl. inside iframes; ignores passive reCAPTCHA badges/hidden plumbing), one password field = login, two/confirm/"create a password" = account creation. Scan carries `blockers`; the panel shows advice, disables Map & fill until the owner ticks "I have handled this" (false alarms). Detect-only: nothing interacts with or solves them. Unit tests + E2E on login/signup/captcha fixtures; **no false alarms on the 13 ordinary fixtures**; `visibility-traps` ("Create a password") correctly pauses as account creation |
 | M4-07 | Triage failing fixtures; add minimal `AtsAdapter` only per documented failure (record in DECISIONS.md) | §10 | D-003 | todo | |
 | M4-08 | Close M4: Workday flow run, combobox success rate, `audit/M4.md`; merge | | | todo | |
 

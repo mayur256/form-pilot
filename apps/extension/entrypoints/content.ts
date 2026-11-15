@@ -1,3 +1,4 @@
+import { detectBlockers } from "../src/blockers";
 import { ElementRegistry, scanFrame } from "../src/extract";
 import { scrapeJob } from "../src/jd/scrape";
 import { clearHighlights, flash } from "../src/fill/highlight";
@@ -38,6 +39,7 @@ export default defineContentScript({
         const response: FrameScanResponse = {
           fields,
           unreadableShadowHosts,
+          blockers: detectBlockers(document),
           url: location.href,
           ...(window.top === window
             ? { job: scrapeJob(document, location.href), title: document.title }

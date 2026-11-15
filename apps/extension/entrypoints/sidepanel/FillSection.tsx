@@ -29,10 +29,13 @@ export function FillSection({
   api,
   scan,
   tabId,
+  paused = false,
 }: {
   api: Api;
   scan: Scan;
   tabId: number | undefined;
+  /** A sign-in / account-creation / CAPTCHA page: the owner must act first (rule 7). */
+  paused?: boolean;
 }) {
   const [settings, setSettings] = useState<Settings | undefined>();
   const [plan, setPlan] = useState<MapResponse | undefined>();
@@ -190,7 +193,7 @@ export function FillSection({
         <button
           type="button"
           className={btnCls}
-          disabled={busy || !settings}
+          disabled={busy || !settings || paused}
           onClick={() => void run()}
         >
           {plan ? "Re-map" : dry ? "Map (dry run)" : "Map & fill"}
