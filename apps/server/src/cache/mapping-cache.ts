@@ -121,3 +121,16 @@ export function dbMappingCache(db: Db, domain: string): MappingCache {
     },
   };
 }
+
+/** Writes a mapping the owner has just confirmed (accepted suggestion): this domain, and `*` unless sensitive. */
+export function rememberMapping(
+  db: Db,
+  domain: string,
+  signature: string,
+  m: CachedMapping,
+  sensitive: boolean,
+): void {
+  const json = JSON.stringify(m);
+  upsertCacheEntry(db, domain, signature, json);
+  if (!sensitive) upsertCacheEntry(db, "*", signature, json);
+}

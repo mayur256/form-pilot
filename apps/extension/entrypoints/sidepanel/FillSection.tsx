@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FillDecision, MapResponse, Settings } from "@job-autofill/shared";
+import type { FillDecision, MapResponse, Settings, Suggestion } from "@job-autofill/shared";
 import { describeApiError, type Api } from "../../src/api";
-import { buildRows, canAdvance, countRows, toFillItem, type Row } from "../../src/fill/plan";
+import {
+  buildRows,
+  canAdvance,
+  classify,
+  countRows,
+  toFillItem,
+  type Row,
+} from "../../src/fill/plan";
 import {
   AdvanceResponseSchema,
   FillResponseSchema,
@@ -22,6 +29,11 @@ const BADGE: Record<Row["state"], { text: string; cls: string }> = {
   missing: { text: "Missing", cls: "bg-red-100 text-red-800" },
   none: { text: "No answer", cls: "bg-neutral-100 text-neutral-700" },
 };
+
+const omit = <T,>(m: Record<string, T>, k: string): Record<string, T> =>
+  Object.fromEntries(Object.entries(m).filter(([key]) => key !== k));
+
+const FREE_TEXT = new Set(["text", "textarea", "richtext"]);
 
 const show = (v: FillDecision["value"]): string =>
   v === null ? "" : Array.isArray(v) ? v.join(", ") : v === true ? "Yes" : v === false ? "No" : v;
@@ -53,6 +65,9 @@ export function FillSection({
   const [error, setError] = useState<string | undefined>();
   const [overwrite, setOverwrite] = useState(false);
   const [advanceNote, setAdvanceNote] = useState<string | undefined>();
+  /** Offers after an edit (M5-03); nothing is saved until the owner accepts. */
+  const [suggestions, setSuggestions] = useState<Record<string, Suggestion>>({});
+  const [saved, setSaved] = useState<Record<string, string>>({});
   const resultsRef = useRef<Record<string, FillResult>>({});
   const advanced = useRef(false);
   const applicationId = useRef<number | undefined>(undefined);
@@ -214,9 +229,73 @@ export function FillSection({
     });
   const commitEdit = (row: Row, value: FillDecision["value"]) =>
     guarded(async () => {
+      const before = row.field.id in edited ? edited[row.field.id]! : row.decision.value;
       setEdited((e) => ({ ...e, [row.field.id]: value }));
       setConfirmed((c) => new Set(c).add(row.field.id));
       await send([toFillItem(row, { overwrite: true, confirmed: true, valueOverride: value })]);
+      await reportCorrection(row, show(before) || null, show(value));
+    });
+
+  /** M5-01: tell the server the owner changed a proposed value; it may offer to remember it. */
+  const reportCorrection = async (row: Row, oldValue: string | null, newValue: string) => {
+    if (newValue === "" || newValue === oldValue) return;
+    try {
+      const res = await api.correct({
+        url: scan.job.url,
+        ...(applicationId.current ? { applicationId: applicationId.current } : {}),
+        signature: row.field.signature,
+        label: row.field.label,
+        type: row.field.type,
+        oldValue,
+        newValue,
+        source: row.decision.source,
+        ...(row.decision.sourceRef ? { sourceRef: row.decision.sourceRef } : {}),
+      });
+      setSuggestions((m) =>
+        res.suggestion ? { ...m, [row.field.id]: res.suggestion } : omit(m, row.field.id),
+      );
+    } catch {
+      // Learning is best-effort; the fill itself already succeeded.
+    }
+  };
+
+  const acceptSuggestion = (row: Row) =>
+    guarded(async () => {
+      const s = suggestions[row.field.id];
+      if (!s) return;
+      const a = await api.acceptSuggestion(s);
+      setSuggestions((m) => omit(m, row.field.id));
+      setSaved((m) => ({ ...m, [row.field.id]: `Saved to your answer bank as "${a.key}".` }));
+    });
+
+  /** M5-05: draft this free-text answer again with the writing model and write it to the page. */
+  const regenerate = (row: Row) =>
+    guarded(async () => {
+      if (!settings || !plan) return;
+      setStatus("Writing…");
+      const res = await api.write({
+        job: scan.job,
+        field: row.field,
+        ...(applicationId.current ? { applicationId: applicationId.current } : {}),
+      });
+      applicationId.current = res.applicationId;
+      setPlan({
+        ...plan,
+        decisions: plan.decisions.map((d) => (d.fieldId === row.field.id ? res.decision : d)),
+        tokensIn: plan.tokensIn + res.tokensIn,
+        tokensOut: plan.tokensOut + res.tokensOut,
+      });
+      setEdited((e) => omit(e, row.field.id));
+      setConfirmed((c) => {
+        const n = new Set(c);
+        n.delete(row.field.id);
+        return n;
+      });
+      setSuggestions((m) => omit(m, row.field.id));
+      if (res.decision.value !== null && !settings.dryRun) {
+        const fresh = classify(row.field, res.decision, settings.confidenceThreshold);
+        await send([toFillItem(fresh, { overwrite: true })]);
+      }
     });
   const flash = (row: Row) =>
     void chrome.runtime.sendMessage({
@@ -367,6 +446,50 @@ export function FillSection({
                         ? "Skipped: already has a value"
                         : (res.detail ?? res.status)}
                     </p>
+                  )}
+                  {!dry &&
+                    FREE_TEXT.has(row.field.type) &&
+                    (row.state === "writing" || row.decision.source === "generated") && (
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className={btn2Cls}
+                          disabled={busy}
+                          onClick={() => void regenerate(row)}
+                        >
+                          {row.decision.value === null ? "Write" : "Regenerate"}
+                        </button>
+                      </div>
+                    )}
+                  {saved[id] && <p className="text-green-800">{saved[id]}</p>}
+                  {suggestions[id] && (
+                    <div className="rounded bg-neutral-50 p-2 space-y-1">
+                      <p>
+                        {suggestions[id].kind === "update_answer"
+                          ? `Update your saved answer "${suggestions[id].answerKey}" to "${suggestions[id].value}"?`
+                          : `Remember "${suggestions[id].value}" for "${row.field.label}"?`}
+                        {suggestions[id].sensitive &&
+                          " This is a sensitive answer; it stays amber."}
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          className={btnCls}
+                          disabled={busy}
+                          onClick={() => void acceptSuggestion(row)}
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          className={btn2Cls}
+                          disabled={busy}
+                          onClick={() => setSuggestions((m) => omit(m, id))}
+                        >
+                          No thanks
+                        </button>
+                      </div>
+                    </div>
                   )}
                   {!dry && row.decision.value !== null && (
                     <div className="flex gap-2">

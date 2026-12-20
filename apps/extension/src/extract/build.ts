@@ -11,6 +11,7 @@ import { fieldSignature } from "./signature";
 import { cleanLabel, collapse, truncate, MAX_SIGNAL_CHARS } from "./text";
 import type { VisibilityOptions } from "./visibility";
 import type { Candidate } from "./walker";
+import { isDropzoneProxy } from "./dropzone";
 
 type FieldCore = Omit<FieldRecord, "id" | "frameId">;
 
@@ -36,6 +37,7 @@ const inputType = (el: Element) => (isInput(el) ? (el.type || "text").toLowerCas
 export function fieldTypeOf(el: Element): FieldType {
   const role = el.getAttribute("role");
   if (isInput(el)) {
+    if (isDropzoneProxy(el)) return "file";
     if (role === "combobox" || el.hasAttribute("list")) return "combobox";
     switch (inputType(el)) {
       case "email":
@@ -305,6 +307,7 @@ export function buildFields(cands: Candidate[], vis: VisibilityOptions): BuiltFi
   });
 }
 
+const SUBLABEL = /^(first|last|middle|given|family|sur)$/i;
 const FILE_BOILERPLATE =
   /choose\s+files?|no\s+files?\s+(chosen|selected)|select\s+files?|drop\s+files?\s+here/gi;
 
@@ -320,6 +323,12 @@ export function refineLabels(fields: BuiltField[]): void {
     if (core.type !== "file") continue;
     const cleaned = core.label.replace(FILE_BOILERPLATE, " ").replace(/\s+/g, " ").trim();
     core.label = /^browse\.{0,3}$/i.test(cleaned) ? "" : cleaned;
+  }
+
+  // "First" / "Last" under a "Name" group (Gravity Forms, WPForms, Formidable…) are sub-labels.
+  for (const { core } of fields) {
+    if (SUBLABEL.test(core.label) && /\bname\b/i.test(core.section ?? ""))
+      core.label = `${core.label} Name`;
   }
 
   const groups = new Map<string, FieldCore[]>();

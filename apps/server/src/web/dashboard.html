@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Job Autofill dashboard</title>
+    <style>
+      :root {
+        --bg: #fff;
+        --fg: #1b1b1f;
+        --mut: #62626b;
+        --line: #e3e3e8;
+        --acc: #2b59ff;
+        --ok: #1a7f37;
+        --warn: #9a6700;
+        --bad: #c62828;
+        --card: #f7f7f9;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #111114;
+          --fg: #ececf1;
+          --mut: #a1a1ad;
+          --line: #2a2a31;
+          --acc: #7c9bff;
+          --ok: #56d364;
+          --warn: #e3b341;
+          --bad: #ff7b72;
+          --card: #1a1a1f;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.45 system-ui,
+          sans-serif;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      h1 {
+        font-size: 16px;
+        margin: 0 12px 0 0;
+      }
+      nav {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      nav button,
+      button {
+        font: inherit;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--fg);
+        padding: 6px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      nav button[aria-selected="true"] {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+      button.primary {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+      button.danger {
+        color: var(--bad);
+      }
+      main {
+        padding: 16px;
+        max-width: 1100px;
+        margin: 0 auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        color: var(--mut);
+        font-weight: 600;
+      }
+      td.n,
+      th.n {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      .cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 10px;
+        margin-bottom: 16px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+      .card b {
+        display: block;
+        font-size: 20px;
+      }
+      .mut {
+        color: var(--mut);
+      }
+      .ok {
+        color: var(--ok);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      .warn {
+        color: var(--warn);
+      }
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: var(--fg);
+        background: var(--bg);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 5px 8px;
+        max-width: 100%;
+      }
+      textarea {
+        width: 100%;
+        min-height: 54px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 6px 0;
+      }
+      .answer {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 10px;
+        margin: 8px 0;
+      }
+      .answer .row label {
+        min-width: 70px;
+        color: var(--mut);
+      }
+      #login {
+        max-width: 520px;
+        margin: 12vh auto;
+        padding: 0 16px;
+      }
+      #login input {
+        width: 100%;
+        margin: 8px 0;
+      }
+      .hidden {
+        display: none;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <section id="login" class="hidden">
+      <h1>Job Autofill</h1>
+      <p>
+        Paste the server token. It is printed when the server starts and stored in
+        <code>apps/server/data/token</code>. It stays in this tab only.
+      </p>
+      <input id="tok" type="password" autocomplete="off" aria-label="Server token" />
+      <button class="primary" id="tokGo">Open dashboard</button>
+      <p id="loginErr" class="bad"></p>
+    </section>
+
+    <div id="app" class="hidden">
+      <header>
+        <h1>Job Autofill</h1>
+        <nav role="tablist" aria-label="Sections">
+          <button role="tab" data-tab="overview" aria-selected="true">Overview</button>
+          <button role="tab" data-tab="answers" aria-selected="false">Answer bank</button>
+          <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+          <button role="tab" data-tab="corrections" aria-selected="false">Corrections</button>
+        </nav>
+        <span id="msg" class="mut" role="status" aria-live="polite"></span>
+        <span style="flex: 1"></span>
+        <button id="signOut">Forget token</button>
+      </header>
+      <main id="view"></main>
+    </div>
+    <script src="/dashboard/app.js"></script>
+  </body>
+</html>

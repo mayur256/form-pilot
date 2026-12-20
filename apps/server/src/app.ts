@@ -9,7 +9,11 @@ import type { LlmClient } from "./llm/client";
 import { answersRoutes } from "./routes/answers";
 import { mapRoutes } from "./routes/map";
 import { MAX_RESUME_BYTES, profileRoutes } from "./routes/profile";
+import { dashboardRoutes, isDashboardPath } from "./routes/dashboard";
+import { learningRoutes } from "./routes/learning";
 import { settingsRoutes } from "./routes/settings";
+import { statsRoutes } from "./routes/stats";
+import { writeRoutes } from "./routes/write";
 import { tokensMatch } from "./token";
 
 export interface Deps {
@@ -54,6 +58,8 @@ export async function buildApp({
       return reply.code(403).send({ error: "forbidden_host" });
     }
     if (req.method === "OPTIONS") return;
+    // The dashboard shell is static and holds no data; its API calls still need the token.
+    if (req.method === "GET" && isDashboardPath(req.url)) return;
     const provided = req.headers[AUTH_HEADER.toLowerCase()];
     if (!tokensMatch(token, typeof provided === "string" ? provided : undefined)) {
       return reply.code(401).send({ error: "unauthorized" });
@@ -97,6 +103,10 @@ export async function buildApp({
   answersRoutes(app, deps);
   profileRoutes(app, deps);
   mapRoutes(app, deps);
+  writeRoutes(app, deps);
+  learningRoutes(app, deps);
+  statsRoutes(app, deps);
+  dashboardRoutes(app);
 
   return app;
 }

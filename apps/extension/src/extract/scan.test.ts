@@ -421,9 +421,59 @@ describe("site chrome is not part of the application", () => {
       <form><label for="l">Preferred language</label><select id="l" name="language"><option>English</option><option>Hindi</option></select>
       <label>First name <input></label></form>
       <div class="language-select"><label for="l2">Language you speak at work</label><select id="l2" name="language"><option>English</option></select></div>`);
-    expect(f.map((x) => x.label)).toEqual(["Preferred language", "First name", "Language you speak at work"]);
+    expect(f.map((x) => x.label)).toEqual([
+      "Preferred language",
+      "First name",
+      "Language you speak at work",
+    ]);
   });
   it("an unrelated control in a header is still found (needs the language signal too)", () => {
     expect(scan(`<header><label>Search <input type="search"></label></header>`)).toHaveLength(1);
+  });
+});
+
+describe("real-page patterns from public careers forms", () => {
+  it("Dropzone uploaders: the labelled readonly proxy is a file field backed by its hidden input", () => {
+    const f = scan(`
+      <form>
+        <div><label for="r">Upload your resume <span aria-hidden="true">*</span></label>
+          <div class="wpforms-uploader dz-clickable"><div class="dz-message">Drag &amp; Drop Files</div></div>
+          <input type="text" readonly class="dropzone-input" id="r" name="w_7" required></div>
+        <div><label for="c">Upload your cover letter</label>
+          <div class="wpforms-uploader dz-clickable"><div class="dz-message">Drag &amp; Drop Files</div></div>
+          <input type="text" readonly class="dropzone-input" id="c" name="w_8"></div>
+      </form>
+      <footer>Copyright 2026</footer>
+      <input type="file" class="dz-hidden-input" id="h1"><input type="file" class="dz-hidden-input" id="h2">`);
+    expect(f.map((x) => [x.label, x.type, x.required])).toEqual([
+      ["Upload your resume", "file", true],
+      ["Upload your cover letter", "file", false],
+    ]);
+    expect(registry.get(f[0]!.id)?.id).toBe("h1");
+    expect(registry.get(f[1]!.id)?.id).toBe("h2");
+  });
+
+  it('"First"/"Last" sub-labels under a "Name" group become First Name / Last Name', () => {
+    const f = scan(`
+      <fieldset><legend>Name</legend>
+        <span><input id="a"><label for="a">First</label></span>
+        <span><input id="b"><label for="b">Last</label></span></fieldset>`);
+    expect(f.map((x) => x.label)).toEqual(["First Name", "Last Name"]);
+  });
+
+  it("a star glued to a format hint is the required marker, not label text", () => {
+    const f = scan(
+      `<label for="u">Upload Resume*(.PDF, .DOCX Files Only):</label><input id="u" type="file">`,
+    );
+    expect(f[0]).toMatchObject({ label: "Upload Resume (.PDF, .DOCX Files Only)", required: true });
+  });
+});
+
+describe("Dropzone pages without a proxy input", () => {
+  it("the hidden dz input is itself the field (Workable-style)", () => {
+    const f = scan(
+      `<label for="cv">Upload CV<sup aria-hidden="true">*</sup><span class="sr-only">Required</span></label><input type="file" class="dz-hidden-input" id="cv" required>`,
+    );
+    expect(f.map((x) => [x.label, x.type, x.required])).toEqual([["Upload CV", "file", true]]);
   });
 });

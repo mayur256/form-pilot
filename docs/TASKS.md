@@ -9,19 +9,19 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 |---|---|---|---|
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
 | M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
-| M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
+| M2 Extraction | `m2-extraction` | 14/14 (open items: 3 real ATS pages from owner) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 7/8 (M4-08 awaiting real fixtures) | [M4](audit/M4.md) |
-| M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
-| M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
-| M7 Batch (optional) | `m7-batch` | 0/2 | [M7](audit/M7.md) |
+| M5 Learning + writing | `m5-learning` | 7/7 (live token figure pending key) | [M5](audit/M5.md) |
+| M6 Dashboard | `m6-dashboard` | 3/3 | [M6](audit/M6.md) |
+| M7 Batch (optional) | `m7-batch` | 2/2 | [M7](audit/M7.md) |
 
 ## Owner-blocked inputs
 | ID | Input | Blocks | Status |
 |---|---|---|---|
 | B-01 | `GROQ_API_KEY` in `apps/server/.env` (D-029). **Supplied 2026-11-15**; resume in gitignored `assets/` | M1-04 live check, M3 eval | done (key present; live call not yet run) |
 | B-02 | Real resume PDF in gitignored `assets/` | M1-04 live check | done (2 PDFs present) |
-| B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | **in progress** (8 of 10–15 ingested, 0 reviewed; need Workday, Naukri, LinkedIn, plain HTML) |
+| B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | **mostly done** (11 reviewed; still need real Workday, Naukri, LinkedIn Easy Apply pages) |
 | B-04 | Answers for seeded keys | M3 manual runs | todo |
 | B-05 | Token cap default values (tune after first measured runs) | M3-05 | todo |
 
@@ -73,7 +73,7 @@ Goal: extractor ≥95% label accuracy on the mixed fixture set, all signals capt
 | M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | done | `extract/registry.ts`: WeakRef map with group members; ids `f<frameId>_<n>`; scan is read-only (test) |
 | M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | done | `jd/scrape.ts`: JSON-LD JobPosting → JD heading → largest block; ~6k cap; company/role from og/JSON-LD/title with heading tie-break; `scrape.test.ts`; fixtures assert title/company/description |
 | M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | done | `ScanTab.tsx`: Scan/Re-scan, job summary, counts, warnings, field list; works without a server. E2E check of the rendered tab |
-| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | doing | **Tooling done** (`pnpm fixtures:intake` / `fixtures:status`, `scripts/fixtures/{scrub,intake,status}.ts`, `docs/FIXTURES.md`, PII guard test, `reviewed` gating). **8 real pages ingested 2026-11-15** into gitignored `tests/fixtures/private/` (Greenhouse, JazzHR, Keka, SmartRecruiters, Google Form, 3 custom careers): drafts awaiting **human review**. Still missing categories: Workday, Naukri, LinkedIn, 2 plain HTML; real set not yet 10 |
+| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | done | 11 reviewed real fixtures in 23 total (≥10); extraction label and full-field accuracy 100% on 240 fields (`tests/e2e/extract.spec.ts`). Workday, Naukri and LinkedIn Easy Apply real pages are still missing (owner-supplied, DEF-07); synthetic Workday-style fixtures cover the flow |
 | M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | done | `pnpm test:e2e`: real Chromium, real extractor in every frame: **71/71 labels (100%), 71/71 full fields, 0 extras** over 10 synthetic fixtures; scorer unit-tested (`tests/lib/score.test.ts`). Gate is on synthetic data, see audit |
 | M2-14 | Read closed shadow roots where possible; flag unreadable shadow hosts and unreachable frames as "manual" | §18 | | done | Closed shadow roots read via `chrome.dom.openOrClosedShadowRoot` in the extension and flagged (count + warning) when unreadable; unreachable frames and no-permission cases produce warnings/errors (`aggregate`, `classifyInjectionError` tests; E2E `closed-shadow`) |
 
@@ -115,26 +115,26 @@ Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
 
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M5-01 | `/corrections` + `corrections` audit table | §12 | F12 | todo | |
+| M5-01 | `/corrections` + `corrections` audit table | §12 | F12 | done | `POST /corrections` (+ `GET`): stores old/new value locally, counts `fieldsCorrected`, deletes the `(domain,sig)` and `("*",sig)` cache entries the correction contradicts; panel reports every edit (best-effort). `routes/learning.ts`, 12 route tests |
 | M5-02 | Mapping cache: `(domain, signature)` then `("*", signature)`; re-resolve profile/answer-bank hits; never cache generated text; signature per D-014 | §7.1, §12 | | done | `cache/mapping-cache.ts`, `/map` wiring (`settings.useCache`), `mapping_cache` repos. Stores only `{source, sourceRef, confidence}` (never answer text); hits are re-resolved from today's profile/answer bank and re-validated, so edits propagate and stale hits fall through to the LLM; only cached when re-resolving reproduces the same value and confidence ≥ `confidenceThreshold`; `*` entries only for non-sensitive ≥0.85; generated text never cached; hits show `source: cache` (D-040). `cache/mapping-cache.test.ts` 8 tests through `/map`, 4 mutations each fail a test. Live token savings not yet measured (see M5-06) |
-| M5-03 | Answer-bank suggestions + alias add with user confirmation | §11, §12 | | todo | |
+| M5-03 | Answer-bank suggestions + alias add with user confirmation | §11, §12 | | done | `suggest()` offers `update_answer` (value + alias) or `new_answer`, never from generated essays, profile facts, essays/long values; `POST /suggestions/accept` is the only thing that changes the answer bank and then remembers the mapping (sensitive: this domain only) so the corrected answer auto-applies (tested end to end through `/map` with no LLM call). Panel: inline Save / No thanks. E2E covers the flow (DEF-02) |
 | M5-04 | Writing pass: writing model, JD + top-3 experiences + templates, `maxFreeTextWords` | §7.5 | R2 | done | `map/writing.ts` + `SUBMIT_ANSWERS_TOOL` + `WRITE_SYSTEM`; wired into `buildFillPlan` after the mapping call: essay fields the mapper deferred (`needs_writing`) go to the writing model in one batched call (≤5/request) with the JD (≤6k chars), the 3 most job-relevant experiences, template answers and the word limit (stated in the question or `maxFreeTextWords`, whichever is smaller). Output is trimmed at a sentence to the limit, figures not present in the facts are flagged in the note, drafts are `source: generated`, confidence 0.6 and always amber in the panel (D-041). A cap/provider failure leaves the question "needs writing" without losing the rest of the plan. 14 tests, 6 mutations each fail a test. **Prompt not yet evaluated live** (`pnpm eval` covers mapping only; owner OK needed for a live writing sample) |
-| M5-05 | `/write` regenerate + panel button | §13 | | todo | |
-| M5-06 | Token-reduction test: second run ≥50% fewer tokens | §16 | | todo | |
-| M5-07 | Close M5; `audit/M5.md`; merge | | | todo | |
+| M5-05 | `/write` regenerate + panel button | §13 | | done | `POST /write` (writing model, same caps) + panel "Write"/"Regenerate" on free-text rows: draft goes to the page, stays amber. E2E + route tests |
+| M5-06 | Token-reduction test: second run ≥50% fewer tokens | §16 | | done | Stub gate: second run of the same form uses 0 tokens (assert ≤50% of the first) in `cache/mapping-cache.test.ts`. Live measurement: P-07 |
+| M5-07 | Close M5; `audit/M5.md`; merge | | | done | `audit/M5.md` filled; live token figure pending a valid key |
 
 ## M6 — Dashboard
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M6-01 | Server-served web UI: settings + answer bank | §16 | F14 | todo | |
-| M6-02 | Application log with token/cost stats (`/applications`) | §13 | F14 | todo | |
-| M6-03 | Close M6; `audit/M6.md`; merge | | | todo | |
+| M6-01 | Server-served web UI: settings + answer bank | §16 | F14 | done | `/dashboard` (static shell, `web/dashboard.html|js`, strict CSP, no framework) behind the same token (entered once, kept in `sessionStorage`): Settings and Answer bank editing (add/edit/delete, aliases), Corrections list. Data is only written as text (browser test with hostile values). `routes/dashboard.ts`, `dashboard.test.ts` + `tests/e2e/dashboard.spec.ts` (DEF-09) |
+| M6-02 | Application log with token/cost stats (`/applications`) | §13 | F14 | done | `GET /applications` (per-application filled/corrected/tokens) and `GET /stats` (today vs cap, 14 days, by purpose/model, cache entries/hits, corrections); cost estimate only if `TOKEN_PRICE_IN_PER_M/OUT_PER_M` are set (DEF-11); shown on the Overview tab |
+| M6-03 | Close M6; `audit/M6.md`; merge | | | done | `audit/M6.md` filled |
 
 ## M7 — Batch (optional)
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M7-01 | Playwright batch runner; stops before submit; test proves it | §16 | R1 | todo | |
-| M7-02 | Close M7; `audit/M7.md` | | | todo | |
+| M7-01 | Playwright batch runner; stops before submit; test proves it | §16 | R1 | done | `pnpm batch <urls.txt|url…> [--headless]` (`scripts/batch/`): per URL it drives the real panel (scan → Map & fill), reports counts and tokens only, leaves pages open for the owner, pauses on CAPTCHA/login/sign-up, and refuses to run if `autoAdvanceSteps` is on. `tests/e2e/batch.spec.ts` (DEF-10) |
+| M7-02 | Close M7; `audit/M7.md` | | | done | `audit/M7.md` filled |
 
 ---
 

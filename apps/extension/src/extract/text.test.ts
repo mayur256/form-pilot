@@ -9,6 +9,16 @@ describe("cleanLabel", () => {
     expect(cleanLabel("Phone (optional):")).toEqual({ text: "Phone", requiredMark: false });
     expect(cleanLabel("✱ City")).toEqual({ text: "City", requiredMark: true });
   });
+  it("treats a star glued to a parenthetical as the required marker", () => {
+    expect(cleanLabel("Upload Resume*(.PDF, .DOC Files Only)")).toEqual({
+      text: "Upload Resume (.PDF, .DOC Files Only)",
+      requiredMark: true,
+    });
+  });
+  it("drops a screen-reader 'Required' glued to the label", () => {
+    expect(cleanLabel("Upload CVRequired")).toEqual({ text: "Upload CV", requiredMark: true });
+    expect(cleanLabel("Required")).toEqual({ text: "Required", requiredMark: false });
+  });
   it("keeps asterisks in the middle", () => {
     expect(cleanLabel("Rate your *best* skill")).toEqual({
       text: "Rate your *best* skill",

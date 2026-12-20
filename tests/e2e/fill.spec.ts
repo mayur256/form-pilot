@@ -29,10 +29,16 @@ let extId: string;
 const state: {
   settings: Settings;
   mapBodies: MapRequest[];
+  writeBodies: { field: { id: string; label: string } }[];
+  correctionBodies: Record<string, unknown>[];
+  acceptBodies: Record<string, unknown>[];
   mapResponder: (req: MapRequest) => { status: number; body: unknown };
 } = {
   settings: defaultSettings({ mapping: "m", writing: "w" }),
   mapBodies: [],
+  writeBodies: [],
+  correctionBodies: [],
+  acceptBodies: [],
   mapResponder: () => ({ status: 500, body: {} }),
 };
 
@@ -141,6 +147,53 @@ test.beforeAll(async () => {
       const r = state.mapResponder(body);
       return json(r.status, r.body);
     }
+    if (path === "/write") {
+      const body = JSON.parse(req.postData() ?? "{}") as { field: { id: string; label: string } };
+      state.writeBodies.push(body);
+      return json(200, {
+        decision: {
+          fieldId: body.field.id,
+          value: `Draft ${state.writeBodies.length}: I built things that matter here.`,
+          confidence: 0.6,
+          source: "generated",
+          note: "Drafted from your profile and the job description: edit before sending",
+        },
+        model: "w",
+        tokensIn: 300,
+        tokensOut: 80,
+        applicationId: 1,
+      });
+    }
+    if (path === "/corrections") {
+      const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
+      state.correctionBodies.push(body);
+      return json(200, {
+        id: state.correctionBodies.length,
+        suggestion: {
+          kind: "new_answer",
+          answerKey: "first_name_pref",
+          question: body.label,
+          value: body.newValue,
+          signature: body.signature,
+          domain: "127.0.0.1",
+          sensitive: false,
+          timesCorrected: 1,
+        },
+      });
+    }
+    if (path === "/suggestions/accept") {
+      const body = JSON.parse(req.postData() ?? "{}") as Record<string, unknown>;
+      state.acceptBodies.push(body);
+      return json(200, {
+        id: "a1",
+        key: body.answerKey,
+        question: body.question,
+        aliases: [],
+        value: body.value,
+        kind: "fact",
+        updatedAt: new Date().toISOString(),
+      });
+    }
     return json(404, { error: "not_found" });
   });
 });
@@ -151,6 +204,9 @@ test.afterAll(async () => {
 test.beforeEach(() => {
   state.settings = defaultSettings({ mapping: "m", writing: "w" });
   state.mapBodies = [];
+  state.writeBodies = [];
+  state.correctionBodies = [];
+  state.acceptBodies = [];
   state.mapResponder = (req) => ({ status: 200, body: planFor(req) });
 });
 
@@ -611,6 +667,49 @@ test("M4 gate: a Workday-style 5-step flow is completed with manual review only 
   ]) {
     expect(summary).toContain(part);
   }
+  await panel.close();
+  await page.close();
+});
+
+test("Write/Regenerate drafts an essay into the page; an edit is reported and can be saved as an answer", async () => {
+  const { page, panel } = await setup("plain-html");
+  await scanAndMap(panel, 11);
+  await expect(page.locator("#cl")).toHaveValue("");
+
+  // M5-05: "Write" on an unwritten essay puts a draft in the page and marks it amber.
+  const cover = row(panel, "Cover letter");
+  await cover.getByRole("button", { name: "Write" }).click();
+  await expect(page.locator("#cl")).toHaveValue(/^Draft 1:/);
+  expect(await hl(page, "#cl")).toBe("amber");
+  await expect(cover).toContainText("generated");
+  expect(state.writeBodies[0]!.field.label).toMatch(/^Cover letter/);
+
+  // ...and "Regenerate" replaces it (overwrite), still amber, never submitted.
+  await cover.getByRole("button", { name: "Regenerate" }).click();
+  await expect(page.locator("#cl")).toHaveValue(/^Draft 2:/);
+  expect(await hl(page, "#cl")).toBe("amber");
+
+  // M5-01/03: editing a proposed value reports a correction and offers to remember it.
+  const first = row(panel, "First name");
+  const box = first.getByLabel("Value for First name");
+  await box.fill("Janet");
+  await box.blur();
+  await expect(page.locator("#fn")).toHaveValue("Janet");
+  await expect(first).toContainText('Remember "Janet" for "First name"?');
+  expect(state.correctionBodies[0]).toMatchObject({
+    label: expect.stringMatching(/^First name/),
+    oldValue: "Jane",
+    newValue: "Janet",
+    source: "profile",
+  });
+  expect(state.acceptBodies).toHaveLength(0); // nothing saved until the owner says so
+  await first.getByRole("button", { name: "Save" }).click();
+  await expect(first).toContainText('Saved to your answer bank as "first_name_pref"');
+  expect(state.acceptBodies[0]).toMatchObject({ kind: "new_answer", value: "Janet" });
+
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
   await panel.close();
   await page.close();
 });

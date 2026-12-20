@@ -15,6 +15,9 @@ const EnvSchema = z.object({
   PORT: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(65535).default(4317)),
   DATA_DIR: z.preprocess(blankToUndefined, z.string().default("./data")),
   EXTENSION_ID: z.preprocess(blankToUndefined, z.string().optional()),
+  // Optional USD per million tokens, only for the dashboard's cost estimate (DEF-11). 0 = unknown/free.
+  TOKEN_PRICE_IN_PER_M: z.preprocess(blankToUndefined, z.coerce.number().min(0).default(0)),
+  TOKEN_PRICE_OUT_PER_M: z.preprocess(blankToUndefined, z.coerce.number().min(0).default(0)),
 });
 
 export interface Config {
@@ -25,6 +28,7 @@ export interface Config {
   models: { mapping: string; writing: string };
   reasoningEffort: "low" | "medium" | "high" | undefined;
   extensionId: string | undefined;
+  pricing: { inPerM: number; outPerM: number };
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -37,5 +41,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     models: { mapping: e.MAPPING_MODEL, writing: e.WRITING_MODEL },
     reasoningEffort: e.REASONING_EFFORT,
     extensionId: e.EXTENSION_ID,
+    pricing: { inPerM: e.TOKEN_PRICE_IN_PER_M, outPerM: e.TOKEN_PRICE_OUT_PER_M },
   };
 }

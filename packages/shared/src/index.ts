@@ -256,6 +256,67 @@ export type MapRequest = z.infer<typeof MapRequestSchema>;
 export const MapResponseSchema = FillPlanSchema.extend({ applicationId: z.number().int() });
 export type MapResponse = z.infer<typeof MapResponseSchema>;
 
+// ── /write: regenerate one free-text answer (SPEC §13, M5-05) ──────────────────
+export const WriteRequestSchema = z.object({
+  job: JobInfoSchema,
+  field: FieldRecordSchema,
+  applicationId: z.number().int().positive().optional(),
+});
+export type WriteRequest = z.infer<typeof WriteRequestSchema>;
+export const WriteResponseSchema = z.object({
+  decision: FillDecisionSchema,
+  model: z.string(),
+  tokensIn: z.number().int().nonnegative(),
+  tokensOut: z.number().int().nonnegative(),
+  applicationId: z.number().int(),
+});
+export type WriteResponse = z.infer<typeof WriteResponseSchema>;
+
+// ── Learning loop (SPEC §12, M5-01/03/05) ──────────────────────────────────────
+/** The owner changed a value the plan proposed. Values are kept in the local DB only. */
+export const CorrectionRequestSchema = z.object({
+  url: z.string(),
+  applicationId: z.number().int().positive().optional(),
+  signature: z.string().min(1),
+  label: z.string(),
+  type: z.string(),
+  oldValue: z.string().nullable(),
+  newValue: z.string(),
+  /** From the decision being corrected, when it came from the answer bank or profile. */
+  source: z.string().optional(),
+  sourceRef: z.string().optional(),
+});
+export type CorrectionRequest = z.infer<typeof CorrectionRequestSchema>;
+
+/** Something the owner may accept; nothing is applied until they do (DEF-02). */
+export const SuggestionSchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("update_answer"),
+    answerKey: z.string(),
+    value: z.string(),
+    alias: z.string(),
+    signature: z.string(),
+    domain: z.string(),
+    sensitive: z.boolean(),
+  }),
+  z.object({
+    kind: z.literal("new_answer"),
+    answerKey: z.string(),
+    question: z.string(),
+    value: z.string(),
+    signature: z.string(),
+    domain: z.string(),
+    sensitive: z.boolean(),
+    timesCorrected: z.number().int().positive(),
+  }),
+]);
+export type Suggestion = z.infer<typeof SuggestionSchema>;
+export const CorrectionResponseSchema = z.object({
+  id: z.number().int(),
+  suggestion: SuggestionSchema.optional(),
+});
+export type CorrectionResponse = z.infer<typeof CorrectionResponseSchema>;
+
 // ── Transport ──────────────────────────────────────────────────────────────────
 export const AUTH_HEADER = "X-Autofill-Token";
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:4317";

@@ -12,3 +12,11 @@ export function parseBody<T>(
   void reply.code(400).send({ error: "invalid_body", issues: r.error.issues });
   return undefined;
 }
+
+export function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "unknown";
+  }
+}

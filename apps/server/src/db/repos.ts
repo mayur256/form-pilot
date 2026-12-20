@@ -209,3 +209,140 @@ export function upsertCacheEntry(db: Db, domain: string, signature: string, json
     })
     .run();
 }
+
+export function deleteCacheEntries(db: Db, signature: string, domains: string[]): void {
+  for (const d of domains) db.delete(t.mappingCache).where(cacheKey(d, signature)).run();
+}
+
+// ── corrections (SPEC §12) ───────────────────────────────────────────────────
+export interface CorrectionRow {
+  domain: string;
+  signature: string;
+  label: string;
+  oldValue: string | null;
+  newValue: string;
+}
+
+export function insertCorrection(db: Db, c: CorrectionRow, applicationId?: number): number {
+  const row = db
+    .insert(t.corrections)
+    .values({ ...c, createdAt: now() })
+    .returning({ id: t.corrections.id })
+    .get();
+  if (applicationId !== undefined) {
+    db.update(t.applications)
+      .set({ fieldsCorrected: sql`${t.applications.fieldsCorrected} + 1` })
+      .where(eq(t.applications.id, applicationId))
+      .run();
+  }
+  return row.id;
+}
+
+export function countCorrections(db: Db, signature: string): number {
+  const [r] = db
+    .select({ n: count() })
+    .from(t.corrections)
+    .where(eq(t.corrections.signature, signature))
+    .all();
+  return r?.n ?? 0;
+}
+
+export function listCorrections(db: Db, limit = 100) {
+  return db
+    .select()
+    .from(t.corrections)
+    .orderBy(sql`${t.corrections.id} desc`)
+    .limit(limit)
+    .all();
+}
+
+// ── dashboard stats (M6) ─────────────────────────────────────────────────────
+export interface ApplicationRow {
+  id: number;
+  url: string;
+  domain: string;
+  company: string | null;
+  role: string | null;
+  startedAt: string;
+  fieldsTotal: number;
+  fieldsFilled: number;
+  fieldsCorrected: number;
+  tokensIn: number;
+  tokensOut: number;
+}
+
+export function listApplications(db: Db, limit = 100): ApplicationRow[] {
+  const usage = db
+    .select({
+      applicationId: t.llmUsage.applicationId,
+      tin: sql<number>`coalesce(sum(${t.llmUsage.tokensIn}), 0)`.as("tin"),
+      tout: sql<number>`coalesce(sum(${t.llmUsage.tokensOut}), 0)`.as("tout"),
+    })
+    .from(t.llmUsage)
+    .groupBy(t.llmUsage.applicationId)
+    .as("u");
+  return db
+    .select({
+      id: t.applications.id,
+      url: t.applications.url,
+      domain: t.applications.domain,
+      company: t.applications.company,
+      role: t.applications.role,
+      startedAt: t.applications.startedAt,
+      fieldsTotal: t.applications.fieldsTotal,
+      fieldsFilled: t.applications.fieldsFilled,
+      fieldsCorrected: t.applications.fieldsCorrected,
+      tokensIn: sql<number>`coalesce(${usage.tin}, 0)`,
+      tokensOut: sql<number>`coalesce(${usage.tout}, 0)`,
+    })
+    .from(t.applications)
+    .leftJoin(usage, eq(usage.applicationId, t.applications.id))
+    .orderBy(sql`${t.applications.id} desc`)
+    .limit(limit)
+    .all();
+}
+
+export function usageByDay(db: Db, days = 14) {
+  return db
+    .select({
+      day: t.llmUsage.day,
+      tokensIn: sql<number>`sum(${t.llmUsage.tokensIn})`,
+      tokensOut: sql<number>`sum(${t.llmUsage.tokensOut})`,
+      calls: sql<number>`count(*)`,
+    })
+    .from(t.llmUsage)
+    .groupBy(t.llmUsage.day)
+    .orderBy(sql`${t.llmUsage.day} desc`)
+    .limit(days)
+    .all();
+}
+
+export function usageByPurpose(db: Db) {
+  return db
+    .select({
+      purpose: t.llmUsage.purpose,
+      model: t.llmUsage.model,
+      tokensIn: sql<number>`sum(${t.llmUsage.tokensIn})`,
+      tokensOut: sql<number>`sum(${t.llmUsage.tokensOut})`,
+      calls: sql<number>`count(*)`,
+    })
+    .from(t.llmUsage)
+    .groupBy(t.llmUsage.purpose, t.llmUsage.model)
+    .all();
+}
+
+export function cacheStats(db: Db): { entries: number; hits: number } {
+  const [r] = db
+    .select({
+      entries: count(),
+      hits: sql<number>`coalesce(sum(${t.mappingCache.hits}), 0)`,
+    })
+    .from(t.mappingCache)
+    .all();
+  return { entries: r?.entries ?? 0, hits: r?.hits ?? 0 };
+}
+
+export function correctionCount(db: Db): number {
+  const [r] = db.select({ n: count() }).from(t.corrections).all();
+  return r?.n ?? 0;
+}

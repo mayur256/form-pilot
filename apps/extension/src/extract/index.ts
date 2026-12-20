@@ -4,6 +4,7 @@ import { resetLabelCaches } from "./label";
 import { ElementRegistry } from "./registry";
 import type { VisibilityOptions } from "./visibility";
 import { resetWalkerCaches, walk } from "./walker";
+import { dropzoneFileInput } from "./dropzone";
 
 export interface ScanOptions {
   frameId: number;
@@ -39,7 +40,7 @@ export function scanFrame({
   const { candidates, unreadableShadowHosts } = walk(doc, vis);
   const fields = buildFields(candidates, vis).map((b, i): FieldRecord => {
     const id = `${idPrefix}f${frameId}_${i + 1}`;
-    registry.set(id, b.el, b.members);
+    registry.set(id, dropzoneFileInput(b.el) ?? b.el, b.members);
     return { id, frameId, ...b.core };
   });
   return { fields, unreadableShadowHosts };
