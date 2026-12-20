@@ -31,6 +31,18 @@ export function cleanLabel(raw: string): CleanedLabel {
     requiredMark = true;
     t = t.replace(edge, "");
   }
+  // A screen-reader-only "Required" glued to the text by adjacent inline elements ("Upload CVRequired").
+  if (/(?<=[A-Za-z])Required$/.test(t)) {
+    requiredMark = true;
+    t = t.replace(/(?<=[A-Za-z])Required$/, "");
+  }
+  // "Upload Resume*(.PDF only)": a star glued to a following parenthetical is a required marker too.
+  // Emphasis stars ("Rate your *best* skill") are left alone.
+  const beforeParen = new RegExp(`(?<=\\w)${STAR}+\\s*(?=\\()`, "g");
+  if (beforeParen.test(t)) {
+    requiredMark = true;
+    t = t.replace(beforeParen, " ");
+  }
   t = t.replace(/\s*:\s*$/, "");
   return { text: collapse(t), requiredMark };
 }

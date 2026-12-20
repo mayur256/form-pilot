@@ -2,6 +2,7 @@ import { textWithoutControls } from "./label";
 import { truncate } from "./text";
 import { enhancedCompanion, isEnhancedWidgetPart } from "./enhanced";
 import { isVisible, type VisibilityOptions } from "./visibility";
+import { isDropzoneHiddenInput } from "./dropzone";
 import { isSiteLanguageSwitcher } from "./site-chrome";
 
 export interface Candidate {
@@ -43,7 +44,7 @@ export function shadowRootOf(el: Element): ShadowRoot | null {
 /** SPEC §6.1 candidate selectors (before visibility filtering and de-duplication). */
 export function isCandidateElement(el: Element): boolean {
   const tag = el.localName;
-  if (isSiteLanguageSwitcher(el)) return false;
+  if (isSiteLanguageSwitcher(el) || isDropzoneHiddenInput(el)) return false;
   if (tag !== "select" && isEnhancedWidgetPart(el)) return false;
   if (tag === "input") {
     const type = ((el as HTMLInputElement).type || "text").toLowerCase();

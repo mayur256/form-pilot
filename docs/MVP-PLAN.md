@@ -14,7 +14,7 @@ Everything left, as line items. **Agent** = I do it without asking. **Owner** = 
 | P-06 | M5-06 token-reduction test (stub) | Agent | done | |
 | P-07 | Live Groq check: writing sample + second-run token measurement | Agent | **blocked** | `pnpm eval:live` is written and ready (12k-token cap, DEF-03). First call returned HTTP 401 `expired_api_key`: needs P-19 |
 | P-08 | B-05 tune token-cap defaults from measured runs | Agent | **blocked** | needs P-07 (DEF-04: caps stay as they are without measurements) |
-| P-09 | B-03: two plain-HTML real fixtures (public pages saved with Playwright) | Agent | todo | DEF-05, DEF-06 |
+| P-09 | B-03: two plain-HTML real fixtures (public pages saved with Playwright) | Agent | done | DEF-05, DEF-06. Public Defender (WordPress/Gravity-style) and WPForms demo, 7 + 13 fields. They exposed 5 extractor bugs (D-043) |
 | P-10 | B-03: Workday / Naukri / LinkedIn Easy Apply pages | **Owner** | blocked | need your logins; B-03 closes on the total meanwhile (DEF-07) |
 | P-11 | B-04: answers for the seeded answer-bank keys | **Owner** | blocked | personal facts; never invented (rule 2) |
 | P-12 | M3-13 / M4-08 gates measured on the real fixture set | Agent | todo | DEF-08 |
