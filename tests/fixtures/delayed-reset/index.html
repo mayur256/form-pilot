@@ -1,0 +1,12 @@
+<!doctype html><html><head><title>Contact - Late Form Script</title></head><body>
+<h1>Contact us</h1>
+<form id="f" onsubmit="return false">
+  <label for="fn">First name</label><input id="fn" name="fn">
+  <label for="em">Email</label><input id="em" name="em" type="email">
+  <button type="submit">Send</button>
+</form>
+<script>
+  // Like WP Rocket "delay JS" + Contact Form 7: the form plugin initialises late and resets the form.
+  setTimeout(() => document.getElementById("f").reset(), 2500);
+</script>
+</body></html>

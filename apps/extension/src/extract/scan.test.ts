@@ -477,3 +477,29 @@ describe("Dropzone pages without a proxy input", () => {
     expect(f.map((x) => [x.label, x.type, x.required])).toEqual([["Upload CV", "file", true]]);
   });
 });
+
+describe("chrome.dom.openOrClosedShadowRoot only accepts HTML elements", () => {
+  it("an SVG icon on the page does not abort the scan (real contact-page crash)", () => {
+    const g = globalThis as unknown as { chrome?: unknown };
+    const before = g.chrome;
+    g.chrome = {
+      dom: {
+        openOrClosedShadowRoot: (e: Element) => {
+          if (e.namespaceURI !== "http://www.w3.org/1999/xhtml")
+            throw new Error(
+              "Error in invocation of dom.openOrClosedShadowRoot(HTMLElement element): ",
+            );
+          return (e as HTMLElement).shadowRoot;
+        },
+      },
+    };
+    try {
+      const f = scan(
+        `<svg width="10" height="10"><path d="M0 0"/></svg><label for="n">Your name</label><input id="n">`,
+      );
+      expect(f.map((x) => x.label)).toEqual(["Your name"]);
+    } finally {
+      g.chrome = before;
+    }
+  });
+});

@@ -5,6 +5,7 @@ import { isVisible } from "../extract/visibility";
 import { selectComboboxOption, type ComboEnv } from "./combobox";
 import { ForbiddenClickError, safeClick } from "./guard";
 import { highlight } from "./highlight";
+import { watchFilled } from "./reset-guard";
 import {
   attachFileOrDrop,
   base64ToBytes,
@@ -161,6 +162,9 @@ export async function fillItem(item: FillItem, ctx: FillContext): Promise<FillRe
           : result(item, "failed", e instanceof Error ? e.message : "Fill failed");
     }
   }
+  // A site script may reset the form right after we fill it (late-initialised form plugins): repair once or twice.
+  if (res.status === "filled" && item.apply && item.type !== "file")
+    watchFilled(el, () => apply({ ...item, overwrite: true }, el, ctx));
   const color = res.status === "failed" || res.status === "unsupported" ? "red" : item.color;
   // For hidden-native enhanced selects, outline the widget the owner actually sees.
   if (color) highlight(enhancedCompanion(el) ?? el, color);

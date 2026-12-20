@@ -713,3 +713,13 @@ test("Write/Regenerate drafts an essay into the page; an edit is reported and ca
   await panel.close();
   await page.close();
 });
+
+test("a form script that resets the form after our fill does not lose the values", async () => {
+  const { page, panel } = await setup("delayed-reset");
+  await scanAndMap(panel, 2);
+  await expect(page.locator("#fn")).toHaveValue("Jane");
+  // The page resets its form 2.5 s after load; the guard puts our values back.
+  await page.waitForTimeout(4000);
+  await expect(page.locator("#fn")).toHaveValue("Jane");
+  await expect(page.locator("#em")).toHaveValue("jane.example@example.com");
+});

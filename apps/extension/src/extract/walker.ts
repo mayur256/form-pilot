@@ -38,7 +38,13 @@ export function shadowRootOf(el: Element): ShadowRoot | null {
       chrome?: { dom?: { openOrClosedShadowRoot?: (e: HTMLElement) => ShadowRoot | null } };
     }
   ).chrome?.dom;
-  return dom?.openOrClosedShadowRoot?.(el as HTMLElement) ?? el.shadowRoot ?? null;
+  try {
+    return dom?.openOrClosedShadowRoot?.(el as HTMLElement) ?? el.shadowRoot ?? null;
+  } catch {
+    // The API only accepts HTML elements and throws for others (SVG icons, MathML, …); one such
+    // element must not abort the whole scan.
+    return el.shadowRoot ?? null;
+  }
 }
 
 /** SPEC §6.1 candidate selectors (before visibility filtering and de-duplication). */
