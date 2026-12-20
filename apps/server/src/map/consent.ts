@@ -10,25 +10,29 @@ import type { RawDecision } from "./validate";
 const COMMS_TOPIC =
   /\b(notifications?|newsletters?|marketing|promotion(al|s)?|alerts?|webinars?|events?|whatsapp|sms|text messages?|communications?)\b/i;
 
-/** Agreements the application itself needs are not opt-ins; they are left to the normal pipeline. */
+/**
+ * Agreements made in the owner's name (terms, privacy, accuracy certification, data processing,
+ * background check). Also never ticked automatically: the owner clicks these (D-038).
+ */
 const LEGAL =
-  /terms\b|conditions|certify|declare|true and (accurate|correct)|accuracy|background check|data (processing|protection)|store (my|your) (data|information)|retain|talent pool/i;
+  /terms\b|conditions|privacy|certify|declare|true and (accurate|correct)|accuracy|background check|data (processing|protection)|processing of (my|your) (personal )?(data|information)|store (my|your) (data|information)|retain|talent pool/i;
 
 const text = (f: FieldRecord) => [f.label, f.helper, f.section].filter(Boolean).join(" ");
 
 export function isCommsOptIn(f: FieldRecord): boolean {
-  if (f.type !== "checkbox") return false;
-  const t = text(f);
-  return COMMS_TOPIC.test(t) && !LEGAL.test(t);
+  return f.type === "checkbox" && COMMS_TOPIC.test(text(f)) && !LEGAL.test(text(f));
+}
+
+export function isAgreement(f: FieldRecord): boolean {
+  return f.type === "checkbox" && LEGAL.test(text(f));
 }
 
 export function consentDecision(f: FieldRecord): RawDecision | undefined {
-  if (!isCommsOptIn(f)) return undefined;
-  return {
-    fieldId: f.id,
-    value: null,
-    confidence: 0,
-    source: "unknown",
-    note: "Optional communications opt-in: left unchecked. Tick it yourself if you want it",
-  };
+  const note = isAgreement(f)
+    ? "Agreement made in your name: left for you to tick"
+    : isCommsOptIn(f)
+      ? "Optional communications opt-in: left unchecked. Tick it yourself if you want it"
+      : undefined;
+  if (!note) return undefined;
+  return { fieldId: f.id, value: null, confidence: 0, source: "unknown", note };
 }

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ProfileSchema, defaultSettings, type FieldRecord } from "@job-autofill/shared";
 import type { LlmClient } from "../llm/client";
-import { consentDecision, isCommsOptIn } from "./consent";
+import { consentDecision, isAgreement, isCommsOptIn } from "./consent";
 import { buildFillPlan } from "./pipeline";
 
 const profile = ProfileSchema.parse({
@@ -44,14 +44,26 @@ describe("optional communications opt-ins (never auto-ticked)", () => {
     "I certify that the information provided is true and accurate",
     "I consent to the processing of my data for this application",
     "I agree to a background check",
-    "Remember me",
-    "I am authorized to work in the US",
-  ])("leaves %j to the normal pipeline", (label) => {
+    "I have read the Privacy Notice",
+  ])("leaves the agreement %j for the owner", (label) => {
+    expect(isAgreement(box(label))).toBe(true);
     expect(isCommsOptIn(box(label))).toBe(false);
+    expect(consentDecision(box(label))).toMatchObject({
+      value: null,
+      note: expect.stringMatching(/for you to tick/),
+    });
   });
+
+  it.each(["Remember me", "I am authorized to work in the US", "I have a driver's licence"])(
+    "does not touch the ordinary checkbox %j",
+    (label) => {
+      expect(consentDecision(box(label))).toBeUndefined();
+    },
+  );
 
   it("only applies to checkboxes", () => {
     expect(isCommsOptIn(box("Newsletter", { type: "text" }))).toBe(false);
+    expect(isAgreement(box("Terms and conditions", { type: "radio" }))).toBe(false);
     expect(isCommsOptIn(box("Newsletter", { type: "radio" }))).toBe(false);
   });
 
