@@ -20,7 +20,8 @@
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.json",
     "fixtures:intake": "tsx scripts/fixtures/intake.ts",
     "fixtures:status": "tsx scripts/fixtures/status.ts",
-    "eval:live": "pnpm --filter @job-autofill/server eval:live"
+    "eval:live": "pnpm --filter @job-autofill/server eval:live",
+    "batch": "tsx scripts/batch/cli.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",

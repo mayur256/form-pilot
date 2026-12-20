@@ -133,7 +133,7 @@ Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
 ## M7 — Batch (optional)
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M7-01 | Playwright batch runner; stops before submit; test proves it | §16 | R1 | todo | |
+| M7-01 | Playwright batch runner; stops before submit; test proves it | §16 | R1 | done | `pnpm batch <urls.txt|url…> [--headless]` (`scripts/batch/`): per URL it drives the real panel (scan → Map & fill), reports counts and tokens only, leaves pages open for the owner, pauses on CAPTCHA/login/sign-up, and refuses to run if `autoAdvanceSteps` is on. `tests/e2e/batch.spec.ts` (DEF-10) |
 | M7-02 | Close M7; `audit/M7.md` | | | todo | |
 
 ---
