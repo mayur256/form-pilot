@@ -116,7 +116,7 @@ Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
 | M5-01 | `/corrections` + `corrections` audit table | §12 | F12 | todo | |
-| M5-02 | Mapping cache: `(domain, signature)` then `("*", signature)`; re-resolve profile/answer-bank hits; never cache generated text; signature per D-014 | §7.1, §12 | | todo | |
+| M5-02 | Mapping cache: `(domain, signature)` then `("*", signature)`; re-resolve profile/answer-bank hits; never cache generated text; signature per D-014 | §7.1, §12 | | done | `cache/mapping-cache.ts`, `/map` wiring (`settings.useCache`), `mapping_cache` repos. Stores only `{source, sourceRef, confidence}` (never answer text); hits are re-resolved from today's profile/answer bank and re-validated, so edits propagate and stale hits fall through to the LLM; only cached when re-resolving reproduces the same value and confidence ≥ `confidenceThreshold`; `*` entries only for non-sensitive ≥0.85; generated text never cached; hits show `source: cache` (D-040). `cache/mapping-cache.test.ts` 8 tests through `/map`, 4 mutations each fail a test. Live token savings not yet measured (see M5-06) |
 | M5-03 | Answer-bank suggestions + alias add with user confirmation | §11, §12 | | todo | |
 | M5-04 | Writing pass: writing model, JD + top-3 experiences + templates, `maxFreeTextWords` | §7.5 | R2 | todo | |
 | M5-05 | `/write` regenerate + panel button | §13 | | todo | |
