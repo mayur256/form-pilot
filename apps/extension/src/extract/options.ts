@@ -3,11 +3,15 @@ import { cleanLabel, collapse } from "./text";
 const PLACEHOLDER_OPTION =
   /^\s*(?:[-–—.\s]*|(?:[-–—]+\s*)?(?:please\s+)?(?:select|choose|pick)\b.*|none selected)\s*$/i;
 
-/** True for "Select…", "-- Choose --", empty entries etc. (SPEC §6.3). */
+/**
+ * True for "Select…", "-- Choose --", empty entries etc. (SPEC §6.3). Most real pages write
+ * `<option>Select…</option>` with no `value`, and the DOM then reports the text as the value, so a
+ * value equal to the text counts as "no explicit value".
+ */
 export function isPlaceholderOption(text: string, value: string): boolean {
   const t = collapse(text);
   if (!t) return true;
-  return value === "" && PLACEHOLDER_OPTION.test(t);
+  return (value === "" || collapse(value) === t) && PLACEHOLDER_OPTION.test(t);
 }
 
 export function selectOptions(select: HTMLSelectElement): string[] {

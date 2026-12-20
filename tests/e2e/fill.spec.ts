@@ -55,11 +55,31 @@ const ANSWERS: Record<string, Partial<FillDecision>> = {
   "Resume/CV": { value: true, confidence: 0.99, sourceRef: "resumeFile" },
   "I agree to": { value: true, confidence: 0.6 },
   "Full name": { value: "Jane Q. Example", confidence: 0.99 },
+  "Phone Device Type": { value: "Home", confidence: 0.9 },
+  "Primary skill": { value: "Skill 0250", confidence: 0.9 },
+  City: { value: "Bangalore", confidence: 0.9 },
+  "Work mode": { value: "Remote", confidence: 0.9 },
+  Education: { value: "Master's degree", confidence: 0.9 },
+  "Given Name": { value: "Jane", confidence: 0.99 },
+  "Family Name": { value: "Example", confidence: 0.99 },
+  "Have you previously worked": { value: "No", confidence: 0.9 },
+  "Will you now or in the future require": {
+    value: "No",
+    confidence: 0.99,
+    source: "answer_bank",
+    sourceRef: "requires_sponsorship",
+    sensitive: true,
+  },
+  "How did you hear": { value: "LinkedIn", confidence: 0.85 },
+  Gender: { value: "Decline to self-identify", confidence: 0.9, sensitive: true },
+  "I have read and consent": { value: true, confidence: 0.6 },
 };
 
 function planFor(req: MapRequest): MapResponse {
   const decisions: FillDecision[] = req.fields.map((f) => {
-    const key = Object.keys(ANSWERS).find((k) => f.label.startsWith(k));
+    const key = Object.keys(ANSWERS)
+      .sort((x, y) => y.length - x.length) // longest match wins ("Phone Device Type" before "Phone")
+      .find((k) => f.label.startsWith(k));
     const a = key ? ANSWERS[key]! : {};
     return {
       fieldId: f.id,
@@ -154,7 +174,7 @@ async function setup(name: string): Promise<{ page: Page; panel: Page }> {
   await panel.goto(`chrome-extension://${extId}/sidepanel.html`);
   const tabId = await panel.evaluate(
     async (url) => (await chrome.tabs.query({ url }))[0]?.id,
-    page.url(),
+    page.url().split("#")[0]!, // match patterns ignore fragments
   );
   await panel.evaluate(
     async (server) => chrome.storage.local.set({ serverUrl: server, token: "test-token" }),
@@ -312,6 +332,285 @@ test("a cap error from the server is shown in the panel and nothing is filled", 
     "Token cap reached for this application (600 of 500)",
   );
   await expect(page.locator("#fn")).toHaveValue("");
+  await panel.close();
+  await page.close();
+});
+
+test("two-phase dropdowns: options are read first, sent to /map, then each widget is driven", async () => {
+  test.setTimeout(120_000);
+  const { page, panel } = await setup("combobox-widgets");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^\d+ fields? in/).waitFor();
+  await panel.getByRole("button", { name: /Map/ }).click();
+  // In real use the job page is the active tab next to the side panel; a background tab gets no
+  // rendering frames or scroll events, which virtualized lists depend on.
+  await page.bringToFront();
+  await panel.getByRole("list", { name: "Review" }).waitFor({ timeout: 60_000 });
+
+  // Phase 1: the request already carried options read from the live dropdowns.
+  const sent = state.mapBodies[0]!;
+  const by = (label: string) => sent.fields.find((f) => f.label === label);
+  expect(by("Country")?.options).toContain("United States");
+  expect(by("Phone Device Type")?.options).toEqual(["Mobile", "Home", "Work"]);
+  expect(by("Primary skill")?.options).toHaveLength(300);
+  expect(by("City")?.options).toBeUndefined(); // typeahead-only: can't be pre-read
+
+  // Phase 2: every detected dropdown ended up with the chosen value in the page's own model.
+  await expect
+    .poll(
+      () => page.evaluate(() => (window as unknown as { __model: Record<string, string> }).__model),
+      { timeout: 60_000 },
+    )
+    .toMatchObject({
+      country: "United States",
+      phoneType: "Home",
+      skill: "Skill 0250",
+      city: "Bangalore",
+      mode: "Remote",
+      education: "Master's degree",
+    });
+  // No popup left open, nothing submitted.
+  expect(await page.locator(".menu:visible, .vlist:visible").count()).toBe(0);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
+  await panel.close();
+  await page.close();
+});
+
+test("a CAPTCHA page pauses Map & fill until the owner says to continue", async () => {
+  const { page, panel } = await setup("blockers-captcha");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^\d+ fields? in/).waitFor();
+  await expect(panel.getByRole("alert").filter({ hasText: "Paused" })).toContainText("CAPTCHA");
+  await expect(panel.getByRole("alert").filter({ hasText: "Paused" })).toContainText("never does");
+  const map = panel.getByRole("button", { name: /Map/ });
+  await expect(map).toBeDisabled();
+  expect(state.mapBodies).toHaveLength(0);
+  await panel.getByLabel(/I have handled this/).check();
+  await expect(map).toBeEnabled();
+  // The page's CAPTCHA widget was never touched.
+  expect(
+    await page
+      .locator(".g-recaptcha")
+      .evaluate((el) => el.getAttribute("data-job-autofill-highlight")),
+  ).toBeNull();
+  await panel.close();
+  await page.close();
+});
+
+const stepOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __step: number }).__step);
+
+test("a step change shows 'New step detected' and Scan and fill handles the next step", async () => {
+  const { page, panel } = await setup("multi-step");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^2 fields? in/).waitFor();
+  await expect(panel.getByText("New step detected")).toHaveCount(0);
+
+  // The owner clicks the page's own Next; the debounced watcher reports the new step.
+  await page.getByRole("button", { name: "Next" }).click();
+  expect(await stepOf(page)).toBe(2);
+  await expect(panel.getByText("New step detected — Fill this step?")).toBeVisible({
+    timeout: 5000,
+  });
+
+  await panel.getByRole("button", { name: "Scan and fill" }).click();
+  await expect(page.locator("input[name=phone]")).toHaveValue("+1 555 010 0199");
+  await expect(page.locator("input[name=auth][value=yes]")).toBeChecked();
+  await expect(panel.getByText("New step detected")).toHaveCount(0);
+  // Auto-advance is off by default: still on step 2, nothing submitted.
+  expect(await stepOf(page)).toBe(2);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
+  await panel.close();
+  await page.close();
+});
+
+test("a conditionally revealed field does not count as a new step", async () => {
+  const { page, panel } = await setup("multi-step");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^2 fields? in/).waitFor();
+  await page.evaluate(() => {
+    const p = document.createElement("p");
+    p.innerHTML = '<label>Nickname <input name="nick"></label>';
+    document.querySelector("form")!.prepend(p);
+  });
+  await page.waitForTimeout(1500);
+  await expect(panel.getByText("New step detected")).toHaveCount(0);
+  await panel.close();
+  await page.close();
+});
+
+test("auto-advance clicks Next only when the step is complete, waits for sensitive confirmation, and never submits", async () => {
+  test.setTimeout(90_000);
+  state.settings = { ...state.settings, autoAdvanceSteps: true };
+  const { page, panel } = await setup("multi-step");
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^2 fields? in/).waitFor();
+  await panel.getByRole("button", { name: /Map/ }).click();
+
+  // Step 1: both fields confident → filled → Next clicked by the extension.
+  await expect.poll(() => stepOf(page), { timeout: 15_000 }).toBe(2);
+  await expect(page.locator("input[name=first]")).toBeHidden(); // moved on
+
+  // Step 2 has a sensitive answer: filled, but the extension must wait for the owner's confirmation.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 10_000 });
+  await expect(page.locator("input[name=auth][value=yes]")).toBeChecked();
+  await expect(
+    panel.getByText(/Not advancing: review and confirm the amber fields first/),
+  ).toBeVisible();
+  expect(await stepOf(page)).toBe(2);
+
+  await row(panel, "legally authorized").getByRole("button", { name: "Confirm" }).click();
+  await expect.poll(() => stepOf(page), { timeout: 15_000 }).toBe(3);
+
+  // Step 3 ends in a real Submit button. It is never clicked, even with auto-advance on.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 10_000 });
+  await panel.getByRole("list", { name: "Review" }).waitFor();
+  await page.waitForTimeout(800);
+  expect(await stepOf(page)).toBe(3);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as Record<string, number>).__submits)).toBe(
+    0,
+  );
+  await panel.close();
+  await page.close();
+});
+
+test("regression: a plan from the previous step can't write into the new step's fields", async () => {
+  const { page, panel } = await setup("multi-step");
+  const tabId = await panel.evaluate(
+    async (url) => (await chrome.tabs.query({ url }))[0]?.id,
+    page.url().split("#")[0]!,
+  );
+  const scan = () =>
+    panel.evaluate(
+      (id) => chrome.runtime.sendMessage({ type: "scan", tabId: id }),
+      tabId,
+    ) as Promise<{
+      ok: true;
+      fields: { id: string; frameId: number; label: string; type: string }[];
+    }>;
+
+  const step1 = await scan(); // ids of step 1
+  await page.getByRole("button", { name: "Next" }).click(); // the page moves to step 2
+  const step2 = await scan();
+  expect(step2.fields.map((f) => f.label)).toEqual([
+    "Phone",
+    "Are you legally authorized to work here?",
+  ]);
+  expect(new Set(step1.fields.map((f) => f.id)).size).toBe(2);
+  for (const f of step1.fields) expect(step2.fields.map((x) => x.id)).not.toContain(f.id);
+
+  // Fill with step 1's ids (a stale plan): must miss, and must not touch step 2's inputs.
+  const stale = await panel.evaluate(
+    ([id, items]) => chrome.runtime.sendMessage({ type: "fill", tabId: id, items }),
+    [
+      tabId,
+      step1.fields.map((f) => ({
+        fieldId: f.id,
+        frameId: f.frameId,
+        type: "text",
+        value: "Jane",
+        apply: true,
+        overwrite: true,
+      })),
+    ] as const,
+  );
+  expect((stale as { results: { status: string }[] }).results.map((r) => r.status)).toEqual([
+    "not_found",
+    "not_found",
+  ]);
+  await expect(page.locator("input[name=phone]")).toHaveValue("");
+  await panel.close();
+  await page.close();
+});
+
+test("M4 gate: a Workday-style 5-step flow is completed with manual review only and never submitted", async () => {
+  test.setTimeout(180_000);
+  state.settings = { ...state.settings, autoAdvanceSteps: true };
+  const { page, panel } = await setup("workday-flow");
+  const model = () =>
+    page.evaluate(() => (window as unknown as { __model: Record<string, unknown> }).__model);
+  const confirmAll = async () => {
+    // Manual review: the owner confirms every amber row (sensitive / lower confidence).
+    for (let i = 0; i < 10; i++) {
+      const btn = panel.getByRole("button", { name: "Confirm" }).first();
+      if (!(await btn.isVisible().catch(() => false))) break;
+      await btn.click();
+      await panel.waitForTimeout(150);
+    }
+  };
+
+  // Step 1: My Information (two dropdowns, text, phone, radio): all confident → auto-advance.
+  await panel.getByRole("button", { name: "Scan page" }).click();
+  await panel.getByText(/^6 fields? in/).waitFor();
+  await panel.getByRole("button", { name: /Map/ }).click();
+  await page.bringToFront(); // dropdown popups need a visible page, as in real use
+  await expect.poll(() => stepOf(page), { timeout: 60_000 }).toBe(2);
+  expect(await model()).toMatchObject({
+    country: "United States",
+    phoneType: "Home",
+    given: "Jane",
+    family: "Example",
+    phone: "+1 555 010 0199",
+    prev: "No",
+  });
+  await expect(page.locator("#given")).toBeHidden();
+
+  // Step 2: My Experience (hidden upload zone).
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 15_000 });
+  await expect.poll(() => stepOf(page), { timeout: 30_000 }).toBe(3);
+  expect((await model()).resume).toBe("Resume.pdf");
+
+  // Step 3: eligibility + sponsorship are sensitive: filled but held for confirmation.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 15_000 });
+  await expect(
+    panel.getByText(/Not advancing: review and confirm the amber fields first/),
+  ).toBeVisible({ timeout: 30_000 });
+  expect(await stepOf(page)).toBe(3);
+  expect(await model()).toMatchObject({ auth: "Yes", spons: "No", hear: "LinkedIn" });
+  await confirmAll();
+  await expect.poll(() => stepOf(page), { timeout: 30_000 }).toBe(4);
+
+  // Step 4: voluntary disclosures (EEO dropdown + consent checkbox): both need confirmation.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 15_000 });
+  await expect(panel.getByText(/Not advancing: review and confirm/)).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(await model()).toMatchObject({ gender: "Decline to self-identify", consent: true });
+  await confirmAll();
+  await expect.poll(() => stepOf(page), { timeout: 30_000 }).toBe(5);
+
+  // Step 5: Review ends in a Submit button. It is never clicked, and there is no Next to advance.
+  await panel.getByRole("button", { name: "Scan and fill" }).click({ timeout: 15_000 });
+  await expect(panel.getByText(/No Next\/Continue button found/)).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(600);
+  expect(await stepOf(page)).toBe(5);
+  expect(
+    await page.evaluate(() => (window as unknown as Record<string, number>).__submitClicks),
+  ).toBe(0);
+  expect(await page.evaluate(() => (window as unknown as Record<string, number>).__submits)).toBe(
+    0,
+  );
+  // Everything the owner would review is on the summary page.
+  const summary = await page.locator("#summary").innerText();
+  for (const part of [
+    "country: United States",
+    "phoneType: Home",
+    "resume: Resume.pdf",
+    "auth: Yes",
+    "spons: No",
+    "hear: LinkedIn",
+    "gender: Decline to self-identify",
+    "consent: true",
+  ]) {
+    expect(summary).toContain(part);
+  }
   await panel.close();
   await page.close();
 });

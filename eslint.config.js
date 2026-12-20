@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/test-results/**",
       "**/playwright-report/**",
       "tests/fixtures/**",
+      "assets/**", // owner-supplied saved pages and resumes: data, not source
     ],
   },
   ...tseslint.configs.recommended,

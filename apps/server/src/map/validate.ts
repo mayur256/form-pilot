@@ -1,4 +1,6 @@
 import {
+  formatDateForField,
+  hasDateHint,
   isSensitiveAnswerKey,
   isSensitiveField,
   type FieldRecord,
@@ -76,6 +78,15 @@ export function validateDecision(f: FieldRecord, d: RawDecision): FillDecision {
     }
   } else if (typeof raw === "string") {
     value = raw;
+    if (f.type === "date" || hasDateHint(`${f.hint ?? ""} ${f.helper ?? ""}`)) {
+      // ISO from the profile is rewritten to the field's format; a missing day is never invented.
+      const formatted = formatDateForField(raw, f);
+      if (formatted) value = formatted;
+      else if (f.type === "date") {
+        value = null;
+        note = [note, "Needs a full date (day missing or unrecognised)"].filter(Boolean).join("; ");
+      }
+    }
   } else if (typeof raw === "number") {
     value = String(raw);
   }

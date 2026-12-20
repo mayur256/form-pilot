@@ -17,12 +17,15 @@
     "db:migrate": "pnpm --filter @job-autofill/server db:migrate",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.json"
+    "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.json",
+    "fixtures:intake": "tsx scripts/fixtures/intake.ts",
+    "fixtures:status": "tsx scripts/fixtures/status.ts"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "@types/chrome": "^0.3.7",
     "@types/node": "^26.6.6",
+    "cheerio": "^1.2.0",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
     "eslint-plugin-react-hooks": "^7.1.1",

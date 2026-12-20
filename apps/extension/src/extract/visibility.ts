@@ -22,8 +22,10 @@ export function isVisible(
   const view = el.ownerDocument.defaultView;
   if (!view) return true;
   for (let n: Element | null = el; n; n = parentAcrossShadow(n)) {
-    if (n.getAttribute("aria-hidden") === "true") return false;
+    // `ignoreSelf` means "this control hides itself on purpose" (styled file inputs, enhanced
+    // selects): its own aria-hidden/size/visibility don't count, only its ancestors'.
     if (n === el && opts.ignoreSelf) continue;
+    if (n.getAttribute("aria-hidden") === "true") return false;
     const cs = view.getComputedStyle(n);
     if (cs.display === "none") return false;
     if (n === el && (cs.visibility === "hidden" || cs.visibility === "collapse")) return false;

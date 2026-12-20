@@ -204,14 +204,15 @@ describe("other widgets", () => {
     expect($<HTMLInputElement>("f").files?.[0]?.name).toBe("Resume.pdf");
   });
 
-  it("flags custom dropdowns as unsupported (M4) instead of guessing", async () => {
+  it("flags a role=combobox it cannot open as failed (red), never guessing", async () => {
     document.body.innerHTML = `<div id="c" role="combobox"></div>`;
     registry.set("f0_1", $("c"));
     const r = await fillItem(
       item({ fieldId: "f0_1", type: "combobox", value: "X", options: ["X"] }),
-      ctx(),
+      ctx({ combo: { sleep: async () => {}, checkSize: false, openWaitMs: 20, settleMs: 0 } }),
     );
-    expect(r.status).toBe("unsupported");
+    expect(r.status).toBe("failed");
+    expect(r.detail).toMatch(/manually/);
     expect($("c").getAttribute("data-job-autofill-highlight")).toBe("red");
   });
 });
@@ -267,5 +268,153 @@ describe("rule 1 end to end: filling a whole form never submits", () => {
       ctx({ sleep: async (ms) => void sleeps.push(ms), jitter: () => 100 }),
     );
     expect(sleeps).toEqual([100]);
+  });
+});
+
+describe("ARIA radio / checkbox widgets and custom dropdowns", () => {
+  it("clicks role=radio members and verifies aria-checked", async () => {
+    document.body.innerHTML = `<div role="radiogroup"><div id="y" role="radio" aria-checked="false" tabindex="0">Yes</div><div id="n" role="radio" aria-checked="false" tabindex="0">No</div></div>`;
+    for (const id of ["y", "n"]) {
+      $(id).addEventListener("click", () => {
+        $("y").setAttribute("aria-checked", String(id === "y"));
+        $("n").setAttribute("aria-checked", String(id === "n"));
+      });
+    }
+    registry.set("f0_1", $("y"), [$("y"), $("n")]);
+    const r = await fillItem(
+      item({ fieldId: "f0_1", type: "radio", value: "No", options: ["Yes", "No"] }),
+      ctx(),
+    );
+    expect(r.status).toBe("filled");
+    expect($("n").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("ticks a role=checkbox", async () => {
+    document.body.innerHTML = `<div id="c" role="checkbox" aria-checked="false" tabindex="0"></div>`;
+    $("c").addEventListener("click", () => $("c").setAttribute("aria-checked", "true"));
+    registry.set("f0_1", $("c"));
+    expect(
+      (await fillItem(item({ fieldId: "f0_1", type: "checkbox", value: true }), ctx())).status,
+    ).toBe("filled");
+  });
+
+  it("drives a custom dropdown through the combobox driver and reports a clear failure otherwise", async () => {
+    document.body.innerHTML = `<button id="t" type="button" aria-haspopup="listbox">Select</button>`;
+    const t = $<HTMLButtonElement>("t");
+    let menu: HTMLElement | undefined;
+    t.addEventListener("click", () => {
+      menu?.remove();
+      menu = document.createElement("ul");
+      menu.setAttribute("role", "listbox");
+      for (const o of ["Mobile", "Home"]) {
+        const li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.textContent = o;
+        li.addEventListener("click", () => {
+          t.textContent = o;
+          menu?.remove();
+        });
+        menu.appendChild(li);
+      }
+      document.body.appendChild(menu);
+    });
+    registry.set("f0_1", t);
+    const combo = { sleep: async () => {}, checkSize: false, openWaitMs: 50, settleMs: 0 };
+    const ok = await fillItem(
+      item({ fieldId: "f0_1", type: "combobox", value: "home" }),
+      ctx({ combo }),
+    );
+    expect(ok).toMatchObject({ status: "filled" });
+    expect(t.textContent).toBe("Home");
+    const bad = await fillItem(
+      item({ fieldId: "f0_1", type: "combobox", value: "Narnia", overwrite: true }),
+      ctx({ combo }),
+    );
+    expect(bad.status).toBe("failed");
+    expect(bad.detail).toMatch(/manually/);
+    expect(t.textContent).toBe("Home");
+  });
+});
+
+describe("dates and drag-and-drop upload zones (M4-03, M4-04)", () => {
+  it("flags a calendar-only (read-only) date input instead of typing into it", async () => {
+    document.body.innerHTML = `<input id="d" readonly>`;
+    registry.set("f0_1", $("d"));
+    const r = await fillItem(item({ fieldId: "f0_1", type: "date", value: "2026-01-05" }), ctx());
+    expect(r.status).toBe("unsupported");
+    expect(r.detail).toMatch(/Calendar-only/);
+    expect($<HTMLInputElement>("d").value).toBe("");
+    expect($("d").getAttribute("data-job-autofill-highlight")).toBe("red");
+  });
+
+  it("types a hinted date into a text input", async () => {
+    document.body.innerHTML = `<input id="d" placeholder="MM/DD/YYYY">`;
+    registry.set("f0_1", $("d"));
+    const r = await fillItem(item({ fieldId: "f0_1", type: "text", value: "05/17/1990" }), ctx());
+    expect(r.status).toBe("filled");
+    expect($<HTMLInputElement>("d").value).toBe("05/17/1990");
+  });
+
+  const resume = { base64: btoa("%PDF-1.4"), name: "Resume.pdf", mime: "application/pdf" };
+  const fileItem = () => item({ fieldId: "f0_1", type: "file", value: true });
+  // happy-dom has no layout, so a hidden input is "hidden" via display:none here.
+  const hiddenCtx = () => ctx({ resume, combo: { checkSize: false } });
+
+  it("a drop zone that reacts to the input's change event gets no extra drop (no double upload)", async () => {
+    document.body.innerHTML = `<div class="dropzone" id="z"><span id="msg">Drop your file</span><input type="file" id="f" style="display:none"></div>`;
+    $("f").addEventListener("change", () => {
+      $("msg").textContent = $<HTMLInputElement>("f").files?.[0]?.name ?? "";
+    });
+    const drops: Event[] = [];
+    $("z").addEventListener("drop", (e) => drops.push(e));
+    registry.set("f0_1", $("f"));
+    const r = await fillItem(fileItem(), hiddenCtx());
+    expect(r.status).toBe("filled");
+    expect($("msg").textContent).toBe("Resume.pdf");
+    expect(drops).toHaveLength(0);
+  });
+
+  it("a drop zone that only understands drop events receives the file by drag-and-drop", async () => {
+    document.body.innerHTML = `<div class="upload-area" id="z"><span id="msg">Drag a file here</span><input type="file" id="f" style="display:none"></div>`;
+    const dropped: string[] = [];
+    $("z").addEventListener("drop", (e) => {
+      const f = (e as unknown as { dataTransfer: DataTransfer }).dataTransfer.files[0];
+      if (f) {
+        dropped.push(f.name);
+        $("msg").textContent = f.name;
+      }
+    });
+    registry.set("f0_1", $("f"));
+    const r = await fillItem(fileItem(), hiddenCtx());
+    expect(r.status).toBe("filled");
+    expect(dropped).toEqual(["Resume.pdf"]);
+  });
+
+  it("a visible file input just gets the change event", async () => {
+    document.body.innerHTML = `<div class="dropzone" id="z"><input type="file" id="f"></div>`;
+    const drops: Event[] = [];
+    $("z").addEventListener("drop", (e) => drops.push(e));
+    registry.set("f0_1", $("f"));
+    const r = await fillItem(fileItem(), ctx({ resume, combo: { checkSize: false } }));
+    expect(r.status).toBe("filled");
+    expect(drops).toHaveLength(0);
+  });
+});
+
+describe("enhanced selects: fill the native select, highlight the visible widget", () => {
+  it("sets the hidden select (change fires so the widget updates) and outlines the Select2 container", async () => {
+    document.body.innerHTML = `<select id="s" class="select2-hidden-accessible" aria-hidden="true"><option>Select…</option><option>30 days</option></select><span id="w" class="select2 select2-container">Select…</span>`;
+    const changed = vi.fn();
+    $("s").addEventListener("change", changed);
+    registry.set("f0_1", $("s"));
+    const r = await fillItem(
+      item({ fieldId: "f0_1", type: "select", value: "30 days", options: ["30 days"] }),
+      ctx(),
+    );
+    expect(r.status).toBe("filled");
+    expect($<HTMLSelectElement>("s").value).toBe("30 days");
+    expect(changed).toHaveBeenCalled();
+    expect($("w").getAttribute("data-job-autofill-highlight")).toBe("green");
+    expect($("s").hasAttribute("data-job-autofill-highlight")).toBe(false);
   });
 });

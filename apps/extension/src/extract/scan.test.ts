@@ -325,3 +325,105 @@ describe("scanning is strictly read-only (rule 1)", () => {
     expect(events).toEqual([]);
   });
 });
+
+describe("field ids across scans (stale plans must miss, never misfill)", () => {
+  it("prefixes ids with the scan epoch and a stale id no longer resolves after a re-scan", () => {
+    document.body.innerHTML = `<label>First <input id="a"></label>`;
+    const registry = new ElementRegistry();
+    const first = scanFrame({ frameId: 0, registry, idPrefix: "s1.", checkSize: false });
+    expect(first.fields[0]!.id).toBe("s1.f0_1");
+    expect(registry.get("s1.f0_1")).toBe(document.getElementById("a"));
+
+    document.body.innerHTML = `<label>Phone <input id="b"></label>`;
+    const second = scanFrame({ frameId: 0, registry, idPrefix: "s2.", checkSize: false });
+    expect(second.fields[0]!.id).toBe("s2.f0_1");
+    expect(registry.get("s1.f0_1")).toBeUndefined(); // the old plan's id misses
+    expect(registry.get("s2.f0_1")).toBe(document.getElementById("b"));
+  });
+
+  it("defaults to no prefix so existing callers are unchanged", () => {
+    document.body.innerHTML = `<label>First <input></label>`;
+    expect(
+      scanFrame({ frameId: 3, registry: new ElementRegistry(), checkSize: false }).fields[0]!.id,
+    ).toBe("f3_1");
+  });
+});
+
+describe("placeholder options without an explicit value (most real pages)", () => {
+  it("drops `<option>Select…</option>` even though the DOM reports its text as the value", () => {
+    document.body.innerHTML = `<label for="c">Country</label><select id="c"><option>Select…</option><option>-- Choose --</option><option>India</option><option>Please select</option><option value="">None selected</option><option>Selectric Ltd</option></select>`;
+    const f = scanFrame({ frameId: 0, registry: new ElementRegistry(), checkSize: false })
+      .fields[0]!;
+    expect(f.options).toEqual(["India", "Selectric Ltd"]);
+  });
+});
+
+describe("enhanced selects (Select2 and friends)", () => {
+  const scan = () => scanFrame({ frameId: 0, registry: new ElementRegistry(), checkSize: false });
+  it("extracts a hidden-on-purpose native select when its widget is visible, and nothing else", () => {
+    document.body.innerHTML = `
+      <label for="n">Notice period</label>
+      <select id="n" class="select2-hidden-accessible" aria-hidden="true" tabindex="-1"><option>Select…</option><option>30 days</option></select>
+      <span class="select2 select2-container"><span class="select2-selection" role="combobox" tabindex="0"><span role="textbox" aria-readonly="true">Select…</span></span></span>
+      <input name="shim" aria-hidden="true" style="opacity:0;position:absolute">
+      <div style="display:none"><label for="x">Hidden</label><select id="x"><option>a</option></select></div>
+      <select id="plain" aria-hidden="true"><option>b</option></select>`;
+    const { fields } = scan();
+    expect(fields.map((f) => f.label)).toEqual(["Notice period"]);
+    expect(fields[0]).toMatchObject({ type: "select", options: ["30 days"] });
+  });
+  it("does not extract the select when the widget itself is hidden", () => {
+    document.body.innerHTML = `<label for="n">Notice</label><select id="n" class="select2-hidden-accessible" aria-hidden="true"><option>a</option></select><span class="select2 select2-container" style="display:none"></span>`;
+    expect(scan().fields).toEqual([]);
+  });
+});
+
+describe("label refinement for real-world patterns", () => {
+  const scan = () =>
+    scanFrame({ frameId: 0, registry: new ElementRegistry(), checkSize: false }).fields;
+
+  it("gives inputs that share one group label their own placeholder, keeping the group as section", () => {
+    document.body.innerHTML = `<div><label>Your Name <span>*</span></label><div class="grid"><input name="firstName" placeholder="First Name"><input name="lastName" placeholder="Last Name"></div></div>`;
+    const f = scan();
+    expect(f.map((x) => x.label)).toEqual(["First Name", "Last Name"]);
+    expect(f.map((x) => x.section)).toEqual(["Your Name", "Your Name"]);
+  });
+
+  it("keeps a placeholder that equals the label, and leaves ambiguous placeholders alone", () => {
+    document.body.innerHTML = `<div><label>Address</label><div><input name="a" placeholder="Address"><input name="c" placeholder="City"><input name="s" placeholder="State/Province"></div></div>`;
+    expect(scan().map((x) => x.label)).toEqual(["Address", "City", "State/Province"]);
+    document.body.innerHTML = `<div><label>Phone</label><div><input name="a" placeholder="Number"><input name="b" placeholder="Number"></div></div>`;
+    expect(scan().map((x) => x.label)).toEqual(["Phone", "Phone"]);
+    document.body.innerHTML = `<div><label>Phone</label><div><input name="a"><input name="b"></div></div>`;
+    expect(scan().map((x) => x.label)).toEqual(["Phone", "Phone"]);
+  });
+
+  it("strips the browser's own file-chooser text from file input labels", () => {
+    document.body.innerHTML = `<label>Resume <input type="file" name="r"></label><label>Choose File<input type="file"></label><label for="b">Browse...</label><input type="file" id="b" class="d-none">`;
+    const f = scan();
+    expect(f[0]!.label).toBe("Resume");
+    expect(f[1]!.label).toBe("");
+    expect(f[2]!.label).toBe("");
+  });
+
+  it("does not touch radios or non-file labels", () => {
+    document.body.innerHTML = `<fieldset><legend>Gender</legend><label><input type="radio" name="g" value="m"> Male</label><label><input type="radio" name="g" value="f"> Female</label></fieldset><label>Browse jobs <input name="q"></label>`;
+    expect(scan().map((x) => x.label)).toEqual(["Gender", "Browse jobs"]);
+  });
+});
+
+describe("site chrome is not part of the application", () => {
+  it("drops a language switcher in the page header/nav but keeps a real language question", () => {
+    const f = scan(`
+      <div class="responsiveTopNav"><button role="combobox" title="Language" aria-label="English UK (English UK)"></button></div>
+      <ul role="list"><li role="listitem"><a href="#" role="combobox" title="Language" aria-label="English UK (English UK)"></a></li></ul>
+      <header><select name="lang"><option>EN</option><option>FR</option></select></header>
+      <form><label for="l">Preferred language</label><select id="l" name="language"><option>English</option><option>Hindi</option></select>
+      <label>First name <input></label></form>
+      <div class="language-select"><label for="l2">Language you speak at work</label><select id="l2" name="language"><option>English</option></select></div>`);
+    expect(f.map((x) => x.label)).toEqual(["Preferred language", "First name", "Language you speak at work"]);
+  });
+  it("an unrelated control in a header is still found (needs the language signal too)", () => {
+    expect(scan(`<header><label>Search <input type="search"></label></header>`)).toHaveLength(1);
+  });
+});

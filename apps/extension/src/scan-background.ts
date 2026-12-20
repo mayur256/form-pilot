@@ -4,6 +4,7 @@ import {
   FrameScanResponseSchema,
   ScanRequestSchema,
   type FrameScanResponse,
+  type BlockerKindMsg,
   type FrameSummary,
   type ScanErrorCode,
   type ScanResponse,
@@ -47,11 +48,13 @@ export function aggregate(
   page: { url: string; title: string },
   results: FrameResult[],
   injectionWarnings: string[] = [],
+  tabId?: number,
 ): ScanResponse {
   const ordered = [...results].sort((a, b) => a.frameId - b.frameId);
   const warnings = [...injectionWarnings];
   const fields: FieldRecord[] = [];
   const frames: FrameSummary[] = [];
+  const blockers = new Set<BlockerKindMsg>();
   let top: FrameScanResponse | undefined;
 
   for (const r of ordered) {
@@ -63,6 +66,7 @@ export function aggregate(
     }
     if (r.frameId === 0) top = r.res;
     fields.push(...r.res.fields);
+    for (const b of r.res.blockers) blockers.add(b);
     frames.push({
       frameId: r.frameId,
       url: r.res.url,
@@ -82,6 +86,8 @@ export function aggregate(
     fields,
     frames,
     job: top?.job ?? { url: page.url },
+    blockers: [...blockers],
+    ...(tabId !== undefined ? { tabId } : {}),
     warnings,
   };
 }
@@ -153,7 +159,7 @@ export async function runScan(tabId?: number): Promise<ScanResponse> {
       }
     }),
   );
-  return aggregate({ url: tab.url ?? "", title: tab.title ?? "" }, results, warnings);
+  return aggregate({ url: tab.url ?? "", title: tab.title ?? "" }, results, warnings, id);
 }
 
 export function registerScanHandler(): void {

@@ -259,3 +259,5 @@ export type MapResponse = z.infer<typeof MapResponseSchema>;
 // ── Transport ──────────────────────────────────────────────────────────────────
 export const AUTH_HEADER = "X-Autofill-Token";
 export const DEFAULT_SERVER_URL = "http://127.0.0.1:4317";
+export * from "./match";
+export * from "./dates";

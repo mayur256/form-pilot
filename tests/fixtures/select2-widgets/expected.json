@@ -1,0 +1,10 @@
+{
+  "description": "Select2 / Nice Select style enhanced selects: native <select> hidden on purpose (aria-hidden, 1x1 clip, display:none) with a visible widget beside it, which must be extracted; a validation shim and a select in a hidden step must not",
+  "origin": "synthetic",
+  "fields": [
+    { "label": "Notice period", "type": "select", "options": ["Immediate", "15 days", "30 days"] },
+    { "label": "Currency", "type": "select", "options": ["INR", "USD"] },
+    { "label": "Work mode", "type": "select", "options": ["Onsite", "Hybrid", "Remote"] }
+  ],
+  "absent": ["Hidden step"]
+}

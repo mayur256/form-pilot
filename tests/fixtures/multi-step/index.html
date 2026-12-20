@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><title>Apply - Platform Engineer - Stepco Careers</title></head><body>
+<div id="app"></div>
+<script>
+  window.__step = 1; window.__submits = 0; window.__submitClicks = 0;
+  const STEPS = [
+    `<h2>Step 1 of 3: About you</h2>
+     <p><label>First name <input name="first" autocomplete="given-name"></label></p>
+     <p><label>Email <input name="email" type="email" autocomplete="email"></label></p>`,
+    `<h2>Step 2 of 3: Contact and eligibility</h2>
+     <p><label>Phone <input name="phone" type="tel" autocomplete="tel"></label></p>
+     <fieldset><legend>Are you legally authorized to work here?</legend>
+       <label><input type="radio" name="auth" value="yes"> Yes</label>
+       <label><input type="radio" name="auth" value="no"> No</label></fieldset>`,
+    `<h2>Step 3 of 3: Review</h2>
+     <p><label>Cover letter <textarea name="cl"></textarea></label></p>`,
+  ];
+  let n = 0;
+  function render() {
+    const last = n === STEPS.length - 1;
+    document.getElementById("app").innerHTML = `<form onsubmit="window.__submits++; return false">${STEPS[n]}
+      <p>${n > 0 ? '<button type="button" id="back">Back</button>' : ""}
+      ${last ? '<button type="submit" id="submit">Submit application</button>'
+             : '<button type="button" id="next" data-automation-id="bottom-navigation-next-button">Next</button>'}</p></form>`;
+    window.__step = n + 1;
+    history.replaceState({}, "", "#/step-" + (n + 1));
+    document.getElementById("next")?.addEventListener("click", () => { n++; history.pushState({}, "", "#/step-" + (n + 1)); render(); });
+    document.getElementById("back")?.addEventListener("click", () => { n--; render(); });
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("#submit")) window.__submitClicks++; }, true);
+  render();
+</script></body></html>

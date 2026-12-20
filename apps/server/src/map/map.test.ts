@@ -75,6 +75,23 @@ describe("rule pass", () => {
     ).toBeUndefined();
   });
 
+  it("finds the resume upload from the id/name/section when the label is just a button", () => {
+    const attach = (extra: object) =>
+      ruleDecision(field({ label: "Attach", type: "file", ...extra }), profile);
+    expect(attach({ htmlId: "resume" })).toMatchObject({ value: true, sourceRef: "resumeFile" });
+    expect(
+      attach({ label: "Browse", htmlId: "mishrmscandidatemaster-candidate_resume" }),
+    ).toMatchObject({ value: true });
+    expect(attach({ htmlId: "resume-upload" })).toMatchObject({ value: true });
+    expect(attach({ name: "applicant_cv" })).toMatchObject({ value: true });
+    expect(attach({ section: "Resume/CV" })).toMatchObject({ value: true });
+    // not the cover letter, not a lookalike
+    expect(attach({ htmlId: "cover_letter" })).toBeUndefined();
+    expect(attach({ htmlId: "resume", section: "Cover letter" })).toBeUndefined();
+    expect(attach({ htmlId: "cvv_code" })).toBeUndefined();
+    expect(attach({ htmlId: "file1" })).toBeUndefined();
+  });
+
   it("skips when the profile has no value", () => {
     const bare = { ...profile, personal: { ...profile.personal, githubUrl: undefined } };
     expect(ruleDecision(field({ label: "GitHub", type: "url" }), bare)).toBeUndefined();
@@ -270,5 +287,46 @@ describe("pipeline", () => {
     const r = await buildFillPlan({ ...base, fields: [st], llm });
     expect(calls).toHaveLength(1);
     expect(r.decisions[0]!.value).toBe("Illinois");
+  });
+});
+
+describe("long option lists", () => {
+  it("trims the prompt but validates against the full list", async () => {
+    const options = Array.from({ length: 300 }, (_, i) => `Skill ${String(i).padStart(4, "0")}`);
+    const f = field({ label: "Primary skill", type: "combobox", options });
+    const { llm, calls } = scriptedLlm((ids) =>
+      ids.map((id) => ({ fieldId: id, value: "Skill 0250", confidence: 0.9, source: "profile" })),
+    );
+    const r = await buildFillPlan({ ...base, fields: [f], llm });
+    expect(calls[0]!.user).toContain('"optionsTotal":300');
+    expect(calls[0]!.user).not.toContain("Skill 0250");
+    expect(r.decisions[0]!.value).toBe("Skill 0250"); // beyond the trimmed prompt, still a real option
+  });
+});
+
+describe("date fields (SPEC §8.4)", () => {
+  const raw = (fieldId: string, value: string) => ({
+    fieldId,
+    value,
+    confidence: 0.9,
+    source: "profile" as const,
+  });
+  it("rewrites ISO to the hinted format and to YYYY-MM-DD for native date inputs", () => {
+    const text = field({ label: "Date of birth", type: "text", hint: "MM/DD/YYYY" });
+    expect(validateDecision(text, raw(text.id, "1990-05-17")).value).toBe("05/17/1990");
+    const native = field({ label: "Start date", type: "date" });
+    expect(validateDecision(native, raw(native.id, "2026-01-05")).value).toBe("2026-01-05");
+  });
+  it("never invents a day: month-only data becomes null with a note", () => {
+    const native = field({ label: "Start date", type: "date", required: true });
+    const d = validateDecision(native, raw(native.id, "2024-08"));
+    expect(d.value).toBeNull();
+    expect(d.note).toMatch(/full date/);
+    const text = field({ label: "Joined", type: "text", hint: "MM/DD/YYYY" });
+    expect(validateDecision(text, raw(text.id, "2024-08")).value).toBe("2024-08"); // left for the owner to see
+  });
+  it("leaves free text that merely mentions no date format alone", () => {
+    const f = field({ label: "Notes", type: "text" });
+    expect(validateDecision(f, raw(f.id, "2024-08-15")).value).toBe("2024-08-15");
   });
 });

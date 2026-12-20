@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { count, eq, sql } from "drizzle-orm";
+import { and, count, eq, sql } from "drizzle-orm";
 import {
   AnswerSchema,
   ProfileSchema,
@@ -182,5 +182,30 @@ export function updateApplicationStats(
       tokens: tokensUsedByApplication(db, id),
     })
     .where(eq(t.applications.id, id))
+    .run();
+}
+
+// ── mapping cache (SPEC §5.6, §12) ───────────────────────────────────────────
+const cacheKey = (domain: string, signature: string) =>
+  and(eq(t.mappingCache.domain, domain), eq(t.mappingCache.signature, signature));
+
+export function getCacheEntry(db: Db, domain: string, signature: string): string | undefined {
+  return db.select().from(t.mappingCache).where(cacheKey(domain, signature)).get()?.decisionJson;
+}
+
+export function bumpCacheHit(db: Db, domain: string, signature: string): void {
+  db.update(t.mappingCache)
+    .set({ hits: sql`${t.mappingCache.hits} + 1` })
+    .where(cacheKey(domain, signature))
+    .run();
+}
+
+export function upsertCacheEntry(db: Db, domain: string, signature: string, json: string): void {
+  db.insert(t.mappingCache)
+    .values({ domain, signature, decisionJson: json, hits: 0, updatedAt: now() })
+    .onConflictDoUpdate({
+      target: [t.mappingCache.domain, t.mappingCache.signature],
+      set: { decisionJson: json, updatedAt: now() },
+    })
     .run();
 }

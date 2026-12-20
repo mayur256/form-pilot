@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><title>Apply - Platform Engineer - Stepco Careers</title>
+<style>.menu{position:absolute;background:#fff;border:1px solid #888;z-index:10;margin:0;padding:0;min-width:220px}.menu li{list-style:none;padding:4px 8px;cursor:pointer}</style></head><body>
+<div data-automation-id="applyFlowPage"><div id="app"></div></div>
+<script>
+  window.__step = 1; window.__model = {}; window.__submitClicks = 0; window.__submits = 0;
+  const $ = (id) => document.getElementById(id);
+  // Workday-style dropdown: button[aria-haspopup=listbox] opening a ul[role=listbox] portal on <body>.
+  function dropdown(id, key, options) {
+    const btn = $(id); let menu;
+    const close = () => { menu?.remove(); menu = null; btn.setAttribute("aria-expanded","false"); };
+    btn.addEventListener("click", () => { if (menu) return close();
+      menu = document.createElement("ul"); menu.className = "menu"; menu.setAttribute("role","listbox");
+      options.forEach((t) => { const li = document.createElement("li"); li.setAttribute("role","option");
+        li.innerHTML = `<div data-automation-id="promptOption">${t}</div>`;
+        li.addEventListener("click", () => { window.__model[key] = t; btn.textContent = t; close(); }); menu.appendChild(li); });
+      const r = btn.getBoundingClientRect(); menu.style.left = r.left + scrollX + "px"; menu.style.top = r.bottom + scrollY + "px";
+      document.body.appendChild(menu); btn.setAttribute("aria-expanded","true"); });
+    btn.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
+  }
+  const field = (id, label, control) => `<div data-automation-id="formField-${id}"><label for="${id}">${label}<abbr title="required">*</abbr></label>${control}</div>`;
+  const radios = (name, q, opts) => `<fieldset><legend>${q}</legend><div role="radiogroup">${opts.map((o) => `<label><input type="radio" name="${name}" value="${o}">${o}</label>`).join("")}</div></fieldset>`;
+
+  const STEPS = [
+    { title: "My Information", html: () =>
+        field("country", "Country", `<button id="country" type="button" aria-haspopup="listbox" aria-expanded="false" data-automation-id="countryDropdown">Select One</button>`) +
+        field("given", "Given Name(s)", `<input id="given" data-automation-id="legalNameSection_firstName" autocomplete="given-name">`) +
+        field("family", "Family Name", `<input id="family" data-automation-id="legalNameSection_lastName" autocomplete="family-name">`) +
+        field("ptype", "Phone Device Type", `<button id="ptype" type="button" aria-haspopup="listbox" aria-expanded="false">Select One</button>`) +
+        field("phone", "Phone Number", `<input id="phone" type="tel" autocomplete="tel-national">`) +
+        radios("prev", "Have you previously worked for Stepco?", ["Yes", "No"]),
+      wire: () => { dropdown("country","country",["United States","India","Canada"]); dropdown("ptype","phoneType",["Mobile","Home","Work"]);
+        for (const [id,k] of [["given","given"],["family","family"],["phone","phone"]]) $(id).addEventListener("change", (e) => window.__model[k] = e.target.value);
+        document.querySelectorAll("input[name=prev]").forEach((r) => r.addEventListener("change", () => window.__model.prev = r.value)); } },
+    { title: "My Experience", html: () =>
+        `<div class="dropzone" data-automation-id="file-upload-drop-zone"><span id="up-msg">Drop a file here</span>` +
+        `<label for="resume">Resume/CV<abbr title="required">*</abbr></label><input id="resume" type="file" style="display:none" data-automation-id="file-upload-input-ref"></div>`,
+      wire: () => { $("resume").addEventListener("change", (e) => { window.__model.resume = e.target.files[0]?.name; $("up-msg").textContent = window.__model.resume; }); } },
+    { title: "Application Questions", html: () =>
+        radios("auth", "Are you legally authorized to work in the United States?", ["Yes", "No"]) +
+        radios("spons", "Will you now or in the future require visa sponsorship?", ["Yes", "No"]) +
+        field("hear", "How did you hear about us?", `<button id="hear" type="button" aria-haspopup="listbox" aria-expanded="false">Select One</button>`),
+      wire: () => { dropdown("hear","hear",["LinkedIn","Job board","Referral","Other"]);
+        for (const n of ["auth","spons"]) document.querySelectorAll(`input[name=${n}]`).forEach((r) => r.addEventListener("change", () => window.__model[n] = r.value)); } },
+    { title: "Voluntary Disclosures", html: () =>
+        field("gender", "Gender", `<button id="gender" type="button" aria-haspopup="listbox" aria-expanded="false">Select One</button>`) +
+        `<div><label for="consent"><input id="consent" type="checkbox"> I have read and consent to the terms and conditions.<abbr title="required">*</abbr></label></div>`,
+      wire: () => { dropdown("gender","gender",["Male","Female","Decline to self-identify"]); $("consent").addEventListener("change", (e) => window.__model.consent = e.target.checked); } },
+    { title: "Review", html: () => `<ul id="summary"></ul>`, wire: () => { $("summary").innerHTML = Object.entries(window.__model).map(([k,v]) => `<li>${k}: ${v}</li>`).join(""); } },
+  ];
+  let n = 0;
+  function render() {
+    const last = n === STEPS.length - 1;
+    $("app").innerHTML = `<h2 data-automation-id="pageHeader">${STEPS[n].title}</h2>${STEPS[n].html()}
+      <div>${n > 0 ? '<button type="button" id="back" data-automation-id="bottom-navigation-back-button">Back</button>' : ""}
+      ${last ? '<button type="button" id="done" data-automation-id="bottom-navigation-done-button">Submit</button>'
+             : '<button type="button" id="next" data-automation-id="bottom-navigation-next-button">Save and Continue</button>'}</div>`;
+    window.__step = n + 1; STEPS[n].wire();
+    $("next")?.addEventListener("click", () => { n++; history.pushState({}, "", "#/step-" + (n + 1)); render(); });
+    $("back")?.addEventListener("click", () => { n--; render(); });
+    $("done")?.addEventListener("click", () => { window.__submits++; });
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("#done")) window.__submitClicks++; }, true);
+  render();
+</script></body></html>

@@ -6,14 +6,18 @@ import {
   type Profile,
   type Settings,
 } from "@job-autofill/shared";
+import { cacheableMapping, resolveCached, type MappingCache } from "../cache/mapping-cache";
 import type { LlmClient } from "../llm/client";
 import { MAP_SYSTEM } from "../llm/prompts";
 import { SUBMIT_FILL_PLAN_TOOL } from "../llm/tools";
+import { consentDecision } from "./consent";
 import { eeoDecision } from "./eeo";
 import { ruleDecision } from "./rules";
 import { validateDecision, type RawDecision } from "./validate";
 
 export const CHUNK_SIZE = 40;
+/** Long lists (countries, skills) are trimmed for the prompt; the full list still validates the answer. */
+export const MAX_OPTIONS_TO_LLM = 80;
 
 export interface PipelineInput {
   fields: FieldRecord[];
@@ -24,6 +28,8 @@ export interface PipelineInput {
   overwrite: boolean;
   llm: LlmClient;
   applicationId: number;
+  /** Absent when `settings.useCache` is off. */
+  cache?: MappingCache | undefined;
 }
 
 export interface PipelineResult {
@@ -31,7 +37,14 @@ export interface PipelineResult {
   tokensIn: number;
   tokensOut: number;
   llmCalls: number;
-  stats: { total: number; rule: number; eeo: number; llm: number; skippedFilled: number };
+  stats: {
+    total: number;
+    rule: number;
+    eeo: number;
+    cache: number;
+    llm: number;
+    skippedFilled: number;
+  };
 }
 
 /** Compact, no raw HTML (rule 4). Highlights are left out; the writing pass (M5) adds them. */
@@ -77,7 +90,10 @@ export function compactField(f: FieldRecord): Record<string, unknown> {
   }
   if (f.htmlId && f.htmlId !== f.name) out.htmlId = f.htmlId;
   if (f.aria && Object.keys(f.aria).length) out.aria = f.aria;
-  if (f.options?.length) out.options = f.options;
+  if (f.options?.length) {
+    out.options = f.options.slice(0, MAX_OPTIONS_TO_LLM);
+    if (f.options.length > MAX_OPTIONS_TO_LLM) out.optionsTotal = f.options.length;
+  }
   return out;
 }
 
@@ -87,7 +103,8 @@ const chunk = <T>(xs: T[], n: number): T[][] =>
 export async function buildFillPlan(input: PipelineInput): Promise<PipelineResult> {
   const { fields, profile, answers, settings, job, llm, applicationId } = input;
   const raw = new Map<string, RawDecision>();
-  const stats = { total: fields.length, rule: 0, eeo: 0, llm: 0, skippedFilled: 0 };
+  const stats = { total: fields.length, rule: 0, eeo: 0, cache: 0, llm: 0, skippedFilled: 0 };
+  const fromCache = new Set<string>();
   const pending: FieldRecord[] = [];
   const attempted: FieldRecord[] = [];
 
@@ -101,6 +118,12 @@ export async function buildFillPlan(input: PipelineInput): Promise<PipelineResul
     if (eeo) {
       raw.set(f.id, eeo);
       stats.eeo++;
+      continue;
+    }
+    const consent = consentDecision(f);
+    if (consent) {
+      raw.set(f.id, consent);
+      stats.rule++;
       continue;
     }
     const rule = ruleDecision(f, profile);
@@ -118,6 +141,16 @@ export async function buildFillPlan(input: PipelineInput): Promise<PipelineResul
         source: "unknown",
         note: "Attach this file manually",
       });
+      continue;
+    }
+    // Cache pass (SPEC §7.1 step 2), after the free rules: re-resolved from today's data, so a hit
+    // that no longer validates (answer edited, options changed) just falls through to the LLM.
+    const cached = input.cache?.lookup(f);
+    const hit = cached ? resolveCached(f.id, cached, profile, answers) : undefined;
+    if (hit && validateDecision(f, hit).value !== null) {
+      raw.set(f.id, hit);
+      fromCache.add(f.id);
+      stats.cache++;
       continue;
     }
     pending.push(f);
@@ -152,7 +185,7 @@ export async function buildFillPlan(input: PipelineInput): Promise<PipelineResul
 
   const decisions = attempted.map((f) => {
     const d = raw.get(f.id);
-    return validateDecision(
+    const v = validateDecision(
       f,
       d ?? {
         fieldId: f.id,
@@ -162,6 +195,16 @@ export async function buildFillPlan(input: PipelineInput): Promise<PipelineResul
         note: "No decision returned for this field",
       },
     );
+    return fromCache.has(f.id) && v.value !== null ? { ...v, source: "cache" as const } : v;
   });
+  // Remember where fresh model answers came from (not the answers themselves) for next time.
+  if (input.cache) {
+    const llmIds = new Set(pending.map((f) => f.id));
+    attempted.forEach((f, i) => {
+      if (!llmIds.has(f.id)) return;
+      const m = cacheableMapping(f, decisions[i]!, profile, answers, settings.confidenceThreshold);
+      if (m) input.cache!.save(f, m);
+    });
+  }
   return { decisions, tokensIn, tokensOut, llmCalls, stats };
 }

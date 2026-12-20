@@ -11,7 +11,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
-| M4 Hard widgets + multi-step | `m4-widgets-steps` | 0/8 | [M4](audit/M4.md) |
+| M4 Hard widgets + multi-step | `m4-widgets-steps` | 7/8 (M4-08 awaiting real fixtures) | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
 | M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
 | M7 Batch (optional) | `m7-batch` | 0/2 | [M7](audit/M7.md) |
@@ -21,7 +21,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 |---|---|---|---|
 | B-01 | `GROQ_API_KEY` in `apps/server/.env` (D-029). **Supplied 2026-11-15**; resume in gitignored `assets/` | M1-04 live check, M3 eval | done (key present; live call not yet run) |
 | B-02 | Real resume PDF in gitignored `assets/` | M1-04 live check | done (2 PDFs present) |
-| B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | todo |
+| B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | **in progress** (8 of 10–15 ingested, 0 reviewed; need Workday, Naukri, LinkedIn, plain HTML) |
 | B-04 | Answers for seeded keys | M3 manual runs | todo |
 | B-05 | Token cap default values (tune after first measured runs) | M3-05 | todo |
 
@@ -73,7 +73,7 @@ Goal: extractor ≥95% label accuracy on the mixed fixture set, all signals capt
 | M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | done | `extract/registry.ts`: WeakRef map with group members; ids `f<frameId>_<n>`; scan is read-only (test) |
 | M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | done | `jd/scrape.ts`: JSON-LD JobPosting → JD heading → largest block; ~6k cap; company/role from og/JSON-LD/title with heading tie-break; `scrape.test.ts`; fixtures assert title/company/description |
 | M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | done | `ScanTab.tsx`: Scan/Re-scan, job summary, counts, warnings, field list; works without a server. E2E check of the rendered tab |
-| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | doing | 10 **synthetic** fixtures + `expected.json` (71 fields) in `tests/fixtures/` stand in until B-03. Real saved pages still to be supplied (LinkedIn/Naukri into gitignored `tests/fixtures/private/`); scrub script not written yet |
+| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | doing | **Tooling done** (`pnpm fixtures:intake` / `fixtures:status`, `scripts/fixtures/{scrub,intake,status}.ts`, `docs/FIXTURES.md`, PII guard test, `reviewed` gating). **8 real pages ingested 2026-11-15** into gitignored `tests/fixtures/private/` (Greenhouse, JazzHR, Keka, SmartRecruiters, Google Form, 3 custom careers): drafts awaiting **human review**. Still missing categories: Workday, Naukri, LinkedIn, 2 plain HTML; real set not yet 10 |
 | M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | done | `pnpm test:e2e`: real Chromium, real extractor in every frame: **71/71 labels (100%), 71/71 full fields, 0 extras** over 10 synthetic fixtures; scorer unit-tested (`tests/lib/score.test.ts`). Gate is on synthetic data, see audit |
 | M2-14 | Read closed shadow roots where possible; flag unreadable shadow hosts and unreachable frames as "manual" | §18 | | done | Closed shadow roots read via `chrome.dom.openOrClosedShadowRoot` in the extension and flagged (count + warning) when unreadable; unreachable frames and no-permission cases produce warnings/errors (`aggregate`, `classifyInjectionError` tests; E2E `closed-shadow`) |
 
@@ -101,14 +101,14 @@ Goal: Workday fixture flow completable with manual review only; combobox fill+ve
 
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M4-01 | Generic combobox driver: open (element/wrapper/chevron/keyboard) → read options (portals, virtualized) → pick (type-ahead, fuzzy) → verify → retry once → flag; always `Escape` on failure | §8.3 | F8, D-006 | todo | |
-| M4-02 | Two-phase options protocol for lazy comboboxes (extract → driver reads options → server picks → driver selects) | §6.3, §8.3 | R2 | todo | |
-| M4-03 | Date handling: type in hinted format; flag calendar-only widgets | §8.4 | | todo | |
-| M4-04 | Drag-and-drop upload zones | §8.5 | | todo | |
-| M4-05 | Step watcher: MutationObserver + history patch, 500 ms debounce, "New step detected"; `autoAdvanceSteps` clicks Next/Continue, never Submit | §9 | F9, R1 | todo | |
-| M4-06 | Login / CAPTCHA / account-creation detection → pause and hand control to user (no evasion) | §1, §18 | R7 | todo | |
-| M4-07 | Triage failing fixtures; add minimal `AtsAdapter` only per documented failure (record in DECISIONS.md) | §10 | D-003 | todo | |
-| M4-08 | Close M4: Workday flow run, combobox success rate, `audit/M4.md`; merge | | | todo | |
+| M4-01 | Generic combobox driver: open (element/wrapper/chevron/keyboard) → read options (portals, virtualized) → pick (type-ahead, fuzzy) → verify → retry once → flag; always `Escape` on failure | §8.3 | F8, D-006 | done | `fill/combobox.ts`: open (element → wrapper → chevron → keyboard) → read options (portals, virtualized scrolling, plain ul/li) → pick (typeahead, exact/loose/fuzzy ≥0.85 via shared `matchOption`) → verify (narrow sources) → retry once → Escape, then trigger re-click only (never clicks elsewhere). `tests/e2e/combobox.spec.ts` on a 7-widget zoo (`fixtures/combobox-widgets`): **7/7 (100%)**, model-verified, plus negative case (not an option: nothing selected) and phase-1 read tests. Mutation-checked (verify always true → flaky-widget test fails) |
+| M4-02 | Two-phase options protocol for lazy comboboxes (extract → driver reads options → server picks → driver selects) | §6.3, §8.3 | R2 | done | Panel phase 1 (`read-options` message → content script opens/reads/closes each lazy combobox) feeds options into `/map`; server trims prompt lists to 80 (`optionsTotal`) but validates against the full list; typeahead-only lists send no options and are resolved by typing at fill time. E2E `fill.spec.ts` two-phase test through the real extension (6 dropdowns, 300-option virtualized list) |
+| M4-03 | Date handling: type in hinted format; flag calendar-only widgets | §8.4 | | done | `packages/shared/src/dates.ts` (`formatDateForField`: ISO → hinted format, native `date` → YYYY-MM-DD, **never invents a missing day**) wired into server validation; filler flags read-only/calendar-only inputs as unsupported (red) instead of typing. Tests in shared, `map.test.ts`, `filler.test.ts` |
+| M4-04 | Drag-and-drop upload zones | §8.5 | | done | `attachFileOrDrop`: `change` first, then dragenter/dragover/drop only when a hidden input's zone shows no DOM reaction (MutationObserver) so there is no double upload. Unit tests (both zone styles + visible input) and real-Chromium `uploads.spec.ts` (React-dropzone-style and drop-only) |
+| M4-05 | Step watcher: MutationObserver + history patch, 500 ms debounce, "New step detected"; `autoAdvanceSteps` clicks Next/Continue, never Submit | §9 | F9, R1 | done | `steps/watcher.ts` (MutationObserver + history patch + Navigation API/popstate/hashchange, 500 ms debounce, new step = fields replaced, or URL change + field change; one revealed field is not a step; ignores our own highlight styles) → panel banner "New step detected — Fill this step?" (Scan and fill / Scan only / Dismiss). `steps/advance.ts` + `canAdvance` gate: Next/Continue only when every required field is answered+written, nothing failed, amber rows confirmed; submit-type buttons refused; off by default. Unit tests + E2E on a 3-step SPA ending in a real Submit (never clicked). **Found and fixed a misfill bug**: per-scan ids restarted at f0_1 so a stale plan wrote "Jane" into the next step's Phone field; ids now carry a scan epoch (D-035), stale panel auto-run removed, regression tests (mutation-checked) |
+| M4-06 | Login / CAPTCHA / account-creation detection → pause and hand control to user (no evasion) | §1, §18 | R7 | done | `src/blockers.ts` detects visible CAPTCHAs (incl. inside iframes; ignores passive reCAPTCHA badges/hidden plumbing), one password field = login, two/confirm/"create a password" = account creation. Scan carries `blockers`; the panel shows advice, disables Map & fill until the owner ticks "I have handled this" (false alarms). Detect-only: nothing interacts with or solves them. Unit tests + E2E on login/signup/captcha fixtures; **no false alarms on the 13 ordinary fixtures**; `visibility-traps` ("Create a password") correctly pauses as account creation |
+| M4-07 | Triage failing fixtures; add minimal `AtsAdapter` only per documented failure (record in DECISIONS.md) | §10 | D-003 | done | Triage: no fixture fails under the generic engine (13 mixed synthetic fixtures + zoo + Workday-style flow), so **no adapter was added** (D-003). Revisit when real fixtures arrive (B-03) |
+| M4-08 | Close M4: Workday flow run, combobox success rate, `audit/M4.md`; merge | | | blocked | `fixtures/workday-flow` E2E gate passes (5 steps, manual review only, Submit never clicked); combobox 7/7 (100%); `audit/M4.md` filled. **Not closed**: real saved forms (B-03) not yet available; not merged |
 
 ## M5 — Learning + writing
 Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
@@ -116,7 +116,7 @@ Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
 | M5-01 | `/corrections` + `corrections` audit table | §12 | F12 | todo | |
-| M5-02 | Mapping cache: `(domain, signature)` then `("*", signature)`; re-resolve profile/answer-bank hits; never cache generated text; signature per D-014 | §7.1, §12 | | todo | |
+| M5-02 | Mapping cache: `(domain, signature)` then `("*", signature)`; re-resolve profile/answer-bank hits; never cache generated text; signature per D-014 | §7.1, §12 | | done | `cache/mapping-cache.ts`, `/map` wiring (`settings.useCache`), `mapping_cache` repos. Stores only `{source, sourceRef, confidence}` (never answer text); hits are re-resolved from today's profile/answer bank and re-validated, so edits propagate and stale hits fall through to the LLM; only cached when re-resolving reproduces the same value and confidence ≥ `confidenceThreshold`; `*` entries only for non-sensitive ≥0.85; generated text never cached; hits show `source: cache` (D-040). `cache/mapping-cache.test.ts` 8 tests through `/map`, 4 mutations each fail a test. Live token savings not yet measured (see M5-06) |
 | M5-03 | Answer-bank suggestions + alias add with user confirmation | §11, §12 | | todo | |
 | M5-04 | Writing pass: writing model, JD + top-3 experiences + templates, `maxFreeTextWords` | §7.5 | R2 | todo | |
 | M5-05 | `/write` regenerate + panel button | §13 | | todo | |

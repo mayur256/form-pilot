@@ -1,9 +1,12 @@
 import type { ElementRegistry } from "../extract";
 import type { FillItem, FillResult, ResumePayload } from "../messaging";
+import { enhancedCompanion } from "../extract/enhanced";
+import { isVisible } from "../extract/visibility";
+import { selectComboboxOption, type ComboEnv } from "./combobox";
 import { ForbiddenClickError, safeClick } from "./guard";
 import { highlight } from "./highlight";
 import {
-  attachFile,
+  attachFileOrDrop,
   base64ToBytes,
   setRichText,
   setSelect,
@@ -19,6 +22,7 @@ export interface FillContext {
   /** SPEC §8.7: 50–150 ms between fields so blur-validation and re-renders can settle. */
   jitter?: () => number;
   typingDelay?: number;
+  combo?: ComboEnv;
 }
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase();
@@ -29,11 +33,15 @@ const result = (item: FillItem, status: FillResult["status"], detail?: string): 
   ...(detail ? { detail } : {}),
 });
 
-function groupMembers(ctx: FillContext, item: FillItem, el: Element): HTMLInputElement[] {
+/** Native inputs or ARIA role=radio/checkbox widgets. */
+const isChecked = (el: Element): boolean =>
+  el instanceof HTMLInputElement ? el.checked : el.getAttribute("aria-checked") === "true";
+
+function groupMembers(ctx: FillContext, item: FillItem, el: Element): HTMLElement[] {
   const m = ctx.registry
     .members(item.fieldId)
-    .filter((x): x is HTMLInputElement => x instanceof HTMLInputElement);
-  return m.length > 0 ? m : el instanceof HTMLInputElement ? [el] : [];
+    .filter((x): x is HTMLElement => x instanceof HTMLElement);
+  return m.length > 0 ? m : el instanceof HTMLElement ? [el] : [];
 }
 
 async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<FillResult> {
@@ -46,17 +54,28 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     if (nonEmpty((el.files?.length ?? 0) > 0)) return result(item, "skipped_filled");
     if (value !== true) return result(item, "failed", "Nothing to attach");
     if (!ctx.resume) return result(item, "failed", "Resume not loaded");
-    const ok = attachFile(el, base64ToBytes(ctx.resume.base64), ctx.resume.name, ctx.resume.mime);
+    const ok = await attachFileOrDrop(
+      el,
+      base64ToBytes(ctx.resume.base64),
+      ctx.resume.name,
+      ctx.resume.mime,
+      {
+        inputVisible: isVisible(el, { checkSize: ctx.combo?.checkSize ?? true }),
+        ...(ctx.sleep ? { sleep: ctx.sleep } : {}),
+      },
+    );
     return ok ? result(item, "filled") : result(item, "failed", "Site rejected the file");
   }
 
   if (type === "checkbox") {
-    if (!(el instanceof HTMLInputElement)) return result(item, "unsupported");
+    if (!(el instanceof HTMLElement)) return result(item, "unsupported");
     const want = value === true;
-    if (el.checked === want) return result(item, "filled");
-    if (nonEmpty(el.checked)) return result(item, "skipped_filled");
+    if (isChecked(el) === want) return result(item, "filled");
+    if (nonEmpty(isChecked(el))) return result(item, "skipped_filled");
     safeClick(el);
-    return el.checked === want ? result(item, "filled") : result(item, "failed", "Did not stick");
+    return isChecked(el) === want
+      ? result(item, "filled")
+      : result(item, "failed", "Did not stick");
   }
 
   if (type === "radio" || type === "checkbox_group") {
@@ -66,13 +85,13 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     const wanted = (Array.isArray(value) ? value : [String(value)]).map(norm);
     const targets = new Set(options.flatMap((o, i) => (wanted.includes(norm(o)) ? [i] : [])));
     if (targets.size === 0) return result(item, "failed", "Value is not one of the options");
-    if (nonEmpty(members.some((m) => m.checked))) return result(item, "skipped_filled");
+    if (nonEmpty(members.some(isChecked))) return result(item, "skipped_filled");
     for (const [i, m] of members.entries()) {
       const want = targets.has(i);
-      if (type === "radio" ? want && !m.checked : m.checked !== want) safeClick(m);
+      if (type === "radio" ? want && !isChecked(m) : isChecked(m) !== want) safeClick(m);
     }
     const ok = members.every((m, i) =>
-      type === "radio" ? !targets.has(i) || m.checked : m.checked === targets.has(i),
+      type === "radio" ? !targets.has(i) || isChecked(m) : isChecked(m) === targets.has(i),
     );
     return ok ? result(item, "filled") : result(item, "failed", "Did not stick");
   }
@@ -96,13 +115,34 @@ async function apply(item: FillItem, el: Element, ctx: FillContext): Promise<Fil
     TEXT_TYPES.has(type) &&
     (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
   ) {
+    if (el.readOnly) {
+      return result(
+        item,
+        "unsupported",
+        type === "date"
+          ? "Calendar-only date field: pick the date yourself"
+          : "Read-only field: fill it manually",
+      );
+    }
     if (nonEmpty(el.value.trim() !== "")) return result(item, "skipped_filled");
     const ok = await writeText(el, String(value), ctx.typingDelay);
     return ok ? result(item, "filled") : result(item, "failed", "The page rejected the value");
   }
 
-  // Custom dropdown widgets arrive with the combobox driver (M4).
-  return result(item, "unsupported", "Custom dropdown: choose this one manually");
+  if (type === "combobox" || type === "select" || type === "multiselect") {
+    if (el instanceof HTMLInputElement && el.value.trim() !== "" && !item.overwrite) {
+      return result(item, "skipped_filled");
+    }
+    const wanted = (Array.isArray(value) ? value : [String(value)]).filter(Boolean);
+    for (const w of wanted) {
+      const r = await selectComboboxOption(el, w, ctx.combo);
+      if (r.status === "failed")
+        return result(item, "failed", `${r.detail}; choose this one manually`);
+    }
+    return result(item, "filled");
+  }
+
+  return result(item, "unsupported", "This kind of field is not supported yet; fill it manually");
 }
 
 export async function fillItem(item: FillItem, ctx: FillContext): Promise<FillResult> {
@@ -122,7 +162,8 @@ export async function fillItem(item: FillItem, ctx: FillContext): Promise<FillRe
     }
   }
   const color = res.status === "failed" || res.status === "unsupported" ? "red" : item.color;
-  if (color) highlight(el, color);
+  // For hidden-native enhanced selects, outline the widget the owner actually sees.
+  if (color) highlight(enhancedCompanion(el) ?? el, color);
   return res;
 }
 

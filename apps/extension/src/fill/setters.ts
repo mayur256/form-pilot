@@ -116,3 +116,60 @@ export function base64ToBytes(b64: string): Uint8Array {
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
+
+const ZONE_SEL =
+  "[class*='drop' i], [class*='upload' i], [data-dropzone], [data-testid*='upload' i], [role='button'], label";
+
+/** The element a drag-and-drop upload UI wraps around a (usually hidden) file input. */
+export function dropZoneFor(input: HTMLInputElement): HTMLElement | null {
+  return input.closest<HTMLElement>(ZONE_SEL) ?? input.parentElement;
+}
+
+/** dragenter → dragover → drop with the file, as a user dragging it onto the zone would. */
+export function dropFile(zone: Element, file: File): void {
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  for (const type of ["dragenter", "dragover", "drop"]) {
+    const init = { bubbles: true, cancelable: true, composed: true, dataTransfer: dt };
+    const ev =
+      typeof DragEvent !== "undefined"
+        ? new DragEvent(type, init)
+        : Object.assign(new Event(type, init), { dataTransfer: dt });
+    // Some DOM implementations ignore `dataTransfer` in the init dictionary.
+    if (!(ev as DragEvent).dataTransfer) Object.defineProperty(ev, "dataTransfer", { value: dt });
+    zone.dispatchEvent(ev);
+  }
+}
+
+/**
+ * Attach a file the way the page expects (SPEC §8.5). The input's `change` event is tried first; if the
+ * input is hidden behind a drop zone and the zone shows no reaction, the same file is dropped on it.
+ */
+export async function attachFileOrDrop(
+  input: HTMLInputElement,
+  bytes: Uint8Array,
+  name: string,
+  mime: string,
+  opts: { inputVisible: boolean; sleep?: (ms: number) => Promise<void>; waitMs?: number },
+): Promise<boolean> {
+  const zone = opts.inputVisible ? null : dropZoneFor(input);
+  let reacted = false;
+  const observer = zone
+    ? new MutationObserver(() => {
+        reacted = true;
+      })
+    : undefined;
+  observer?.observe(zone!, {
+    subtree: true,
+    childList: true,
+    attributes: true,
+    characterData: true,
+  });
+  const file = new File([bytes as BlobPart], name, { type: mime });
+  const attached = attachFile(input, bytes, name, mime);
+  if (!zone) return attached;
+  await (opts.sleep ?? sleep)(opts.waitMs ?? 300);
+  observer?.disconnect();
+  if (!attached || !reacted) dropFile(zone, file);
+  return true;
+}

@@ -291,18 +291,57 @@ export function buildFields(cands: Candidate[], vis: VisibilityOptions): BuiltFi
     });
   }
 
-  return out
-    .sort((a, b) => a.index - b.index)
-    .map(({ built }) => {
-      built.core.signature = fieldSignature({
-        label: built.core.label,
-        type: built.core.type,
-        options: built.core.options,
-        autocomplete: built.core.autocomplete,
-        name: built.core.name,
-      });
-      return built;
+  const ordered = out.sort((a, b) => a.index - b.index).map(({ built }) => built);
+  refineLabels(ordered);
+  return ordered.map((built) => {
+    built.core.signature = fieldSignature({
+      label: built.core.label,
+      type: built.core.type,
+      options: built.core.options,
+      autocomplete: built.core.autocomplete,
+      name: built.core.name,
     });
+    return built;
+  });
+}
+
+const FILE_BOILERPLATE =
+  /choose\s+files?|no\s+files?\s+(chosen|selected)|select\s+files?|drop\s+files?\s+here/gi;
+
+/**
+ * Post-pass over finished fields, fixing two patterns real pages produce:
+ *  1. A file input's label is the browser's own widget text ("Choose FileNo file chosen", "Browse").
+ *  2. One visible group label ("Your Name", "Address") covers several inputs that only differ by
+ *     placeholder ("First Name", "Last Name" / "City", "State"); each input gets its placeholder as
+ *     its label and the group label is kept as its section, so nothing is lost.
+ */
+export function refineLabels(fields: BuiltField[]): void {
+  for (const { core } of fields) {
+    if (core.type !== "file") continue;
+    const cleaned = core.label.replace(FILE_BOILERPLATE, " ").replace(/\s+/g, " ").trim();
+    core.label = /^browse\.{0,3}$/i.test(cleaned) ? "" : cleaned;
+  }
+
+  const groups = new Map<string, FieldCore[]>();
+  for (const { core } of fields) {
+    if (!core.label || core.type === "radio" || core.type === "checkbox_group") continue;
+    const key = `${core.section ?? ""}|${core.label.toLowerCase()}`;
+    groups.set(key, [...(groups.get(key) ?? []), core]);
+  }
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    const hints = group.map((c) => c.hint?.trim().toLowerCase() ?? "");
+    const distinct = new Set(hints.filter(Boolean));
+    // Only when the placeholders genuinely tell the controls apart.
+    if (distinct.size < 2) continue;
+    for (const c of group) {
+      const hint = c.hint?.trim();
+      if (!hint || hints.filter((h) => h === hint.toLowerCase()).length > 1) continue;
+      if (hint.toLowerCase() === c.label.toLowerCase()) continue;
+      if (!c.section) c.section = c.label;
+      c.label = hint;
+    }
+  }
 }
 
 const scopeIds = new WeakMap<object, number>();

@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><title>Careers - Select2 widgets</title>
+<style>
+  .select2-hidden-accessible{border:0!important;clip:rect(0 0 0 0)!important;height:1px!important;margin:-1px!important;overflow:hidden!important;padding:0!important;position:absolute!important;width:1px!important}
+  .select2-container{display:inline-block;border:1px solid #888;min-width:200px;padding:4px}
+  .nice-select{display:inline-block;border:1px solid #888;padding:4px;min-width:200px}
+</style></head><body>
+<h1>Join us: Backend Engineer</h1>
+<!-- Select2 markup: native select hidden-accessible (aria-hidden, 1x1, clipped) + a visible container after it -->
+<div class="form-group"><label for="notice">Notice period</label>
+  <select id="notice" name="notice" class="form-control select2-hidden-accessible" aria-hidden="true" tabindex="-1">
+    <option value="">Select…</option><option>Immediate</option><option>15 days</option><option>30 days</option></select>
+  <span class="select2 select2-container"><span class="select2-selection" role="combobox" aria-haspopup="true" aria-expanded="false" tabindex="0"><span class="select2-selection__rendered" role="textbox" aria-readonly="true">Select…</span></span></span></div>
+<div class="form-group"><label for="cur">Currency</label>
+  <select id="cur" name="cur" class="select2-hidden-accessible" aria-hidden="true" tabindex="-1"><option>INR</option><option>USD</option></select>
+  <span class="select2 select2-container"><span class="select2-selection__rendered" role="textbox">INR</span></span></div>
+<!-- Nice Select markup: native select display:none, a div.nice-select beside it -->
+<div class="form-group"><label for="mode">Work mode</label>
+  <select id="mode" name="mode" style="display:none"><option>Onsite</option><option>Hybrid</option><option>Remote</option></select>
+  <div class="nice-select"><span class="current">Onsite</span></div></div>
+<!-- A hidden validation shim with no companion must stay excluded -->
+<input name="shim" aria-hidden="true" tabindex="-1" style="opacity:0;position:absolute;width:10px;height:10px">
+<!-- A select hidden by display:none with NO visible widget (a hidden step) must stay excluded -->
+<div style="display:none"><label for="x">Hidden step</label><select id="x"><option>a</option></select></div>
+</body></html>

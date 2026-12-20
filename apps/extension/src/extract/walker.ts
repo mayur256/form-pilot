@@ -1,6 +1,8 @@
 import { textWithoutControls } from "./label";
 import { truncate } from "./text";
+import { enhancedCompanion, isEnhancedWidgetPart } from "./enhanced";
 import { isVisible, type VisibilityOptions } from "./visibility";
+import { isSiteLanguageSwitcher } from "./site-chrome";
 
 export interface Candidate {
   el: Element;
@@ -41,6 +43,8 @@ export function shadowRootOf(el: Element): ShadowRoot | null {
 /** SPEC §6.1 candidate selectors (before visibility filtering and de-duplication). */
 export function isCandidateElement(el: Element): boolean {
   const tag = el.localName;
+  if (isSiteLanguageSwitcher(el)) return false;
+  if (tag !== "select" && isEnhancedWidgetPart(el)) return false;
   if (tag === "input") {
     const type = ((el as HTMLInputElement).type || "text").toLowerCase();
     return !EXCLUDED_INPUT_TYPES.has(type) && !(el as HTMLInputElement).disabled;
@@ -89,6 +93,11 @@ export function resetWalkerCaches(root: Node): void {
 function visibleForField(el: Element, vis: VisibilityOptions): boolean {
   const type = el instanceof HTMLInputElement ? el.type : "";
   if (type === "file") return isVisible(el, { ...vis, ignoreSelf: true });
+  const companion = enhancedCompanion(el);
+  if (companion) {
+    // Select2 & co: the native select is hidden on purpose; the widget beside it is what's shown.
+    return isVisible(companion, vis) && isVisible(el, { ...vis, ignoreSelf: true });
+  }
   if (isVisible(el, vis)) return true;
   if (type === "radio" || type === "checkbox") {
     // Custom-styled controls: the native input is invisible but its label is what the user sees.
