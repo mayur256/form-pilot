@@ -18,6 +18,9 @@ export default defineConfig({
     // Minimal permissions (SPEC §14). Content scripts are injected on demand via activeTab + scripting.
     permissions: ["activeTab", "scripting", "sidePanel", "storage"],
     host_permissions: e2e ? ["http://127.0.0.1/*", "<all_urls>"] : ["http://127.0.0.1/*"],
+    // Chrome does not always grant activeTab when the panel opens from the toolbar icon, so the panel can
+    // ask for site access itself (one click, revocable in chrome://extensions).
+    optional_host_permissions: ["<all_urls>"],
     action: { default_title: "Job Autofill" },
     commands: {
       "open-panel": {

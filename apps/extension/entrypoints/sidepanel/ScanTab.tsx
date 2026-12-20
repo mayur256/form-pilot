@@ -20,6 +20,8 @@ export function ScanTab({ api }: { api: Api | undefined }) {
   /** The owner says a detected blocker is a false alarm or already handled. */
   const [override, setOverride] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  /** The scan failed only because Chrome has not granted this tab to the extension. */
+  const [needsAccess, setNeedsAccess] = useState(false);
   /** The page moved to a new step since the last scan (SPEC §9). */
   const [newStep, setNewStep] = useState(false);
   /** "Fill this step": map and fill straight after the next scan. */
@@ -42,6 +44,7 @@ export function ScanTab({ api }: { api: Api | undefined }) {
     setAutoRun(false); // never let the previous step's panel auto-run against a scan still in flight
     setBusy(true);
     setError(undefined);
+    setNeedsAccess(false);
     try {
       const tabId = debugTabId();
       const raw: unknown = await chrome.runtime.sendMessage({
@@ -58,11 +61,22 @@ export function ScanTab({ api }: { api: Api | undefined }) {
       } else {
         setResult(undefined);
         setError(parsed.data.message);
+        setNeedsAccess(parsed.data.code === "no_permission");
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Scan failed.");
     } finally {
       setBusy(false);
+    }
+  };
+
+  const allowAccess = async () => {
+    try {
+      const granted = await chrome.permissions.request({ origins: ["<all_urls>"] });
+      if (granted) await scan();
+      else setError("Access was not granted, so the page can't be read.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not ask Chrome for access.");
     }
   };
 
@@ -97,6 +111,17 @@ export function ScanTab({ api }: { api: Api | undefined }) {
         </div>
       )}
       {error && <Notice kind="error">{error}</Notice>}
+      {needsAccess && (
+        <div className="space-y-1">
+          <button type="button" className={btnCls} onClick={() => void allowAccess()}>
+            Allow access to websites
+          </button>
+          <p className="text-neutral-600">
+            Chrome will ask once. The extension only reads a page when you press Scan, and you can
+            revoke this any time on chrome://extensions.
+          </p>
+        </div>
+      )}
 
       {result && (
         <>
