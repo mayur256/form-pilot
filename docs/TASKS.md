@@ -126,8 +126,8 @@ Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
 ## M6 — Dashboard
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
-| M6-01 | Server-served web UI: settings + answer bank | §16 | F14 | todo | |
-| M6-02 | Application log with token/cost stats (`/applications`) | §13 | F14 | todo | |
+| M6-01 | Server-served web UI: settings + answer bank | §16 | F14 | done | `/dashboard` (static shell, `web/dashboard.html|js`, strict CSP, no framework) behind the same token (entered once, kept in `sessionStorage`): Settings and Answer bank editing (add/edit/delete, aliases), Corrections list. Data is only written as text (browser test with hostile values). `routes/dashboard.ts`, `dashboard.test.ts` + `tests/e2e/dashboard.spec.ts` (DEF-09) |
+| M6-02 | Application log with token/cost stats (`/applications`) | §13 | F14 | done | `GET /applications` (per-application filled/corrected/tokens) and `GET /stats` (today vs cap, 14 days, by purpose/model, cache entries/hits, corrections); cost estimate only if `TOKEN_PRICE_IN_PER_M/OUT_PER_M` are set (DEF-11); shown on the Overview tab |
 | M6-03 | Close M6; `audit/M6.md`; merge | | | todo | |
 
 ## M7 — Batch (optional)

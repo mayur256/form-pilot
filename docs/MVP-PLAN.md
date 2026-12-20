@@ -18,8 +18,8 @@ Everything left, as line items. **Agent** = I do it without asking. **Owner** = 
 | P-10 | B-03: Workday / Naukri / LinkedIn Easy Apply pages | **Owner** | blocked | need your logins; B-03 closes on the total meanwhile (DEF-07) |
 | P-11 | B-04: answers for the seeded answer-bank keys | **Owner** | blocked | personal facts; never invented (rule 2) |
 | P-12 | M3-13 / M4-08 gates measured on the real fixture set | Agent | todo | DEF-08 |
-| P-13 | M6-01 web UI served by the server: settings + answer bank | Agent | todo | DEF-09 |
-| P-14 | M6-02 application log with token/cost stats (`/applications`) | Agent | todo | |
+| P-13 | M6-01 web UI served by the server: settings + answer bank | Agent | done | DEF-09 |
+| P-14 | M6-02 application log with token/cost stats (`/applications`) | Agent | done | |
 | P-15 | M7-01 Playwright batch runner, stops before submit, test proves it | Agent | todo | DEF-10 |
 | P-16 | Close-outs: M1-10, M2-12, M3-13, M4-08, M5, M6, M7 (audit files, TASKS, gates) | Agent | todo | |
 | P-17 | Final: lint, typecheck, unit, E2E, merge to `main` locally, README/run guide | Agent | todo | |
