@@ -209,3 +209,49 @@ export function upsertCacheEntry(db: Db, domain: string, signature: string, json
     })
     .run();
 }
+
+export function deleteCacheEntries(db: Db, signature: string, domains: string[]): void {
+  for (const d of domains) db.delete(t.mappingCache).where(cacheKey(d, signature)).run();
+}
+
+// ── corrections (SPEC §12) ───────────────────────────────────────────────────
+export interface CorrectionRow {
+  domain: string;
+  signature: string;
+  label: string;
+  oldValue: string | null;
+  newValue: string;
+}
+
+export function insertCorrection(db: Db, c: CorrectionRow, applicationId?: number): number {
+  const row = db
+    .insert(t.corrections)
+    .values({ ...c, createdAt: now() })
+    .returning({ id: t.corrections.id })
+    .get();
+  if (applicationId !== undefined) {
+    db.update(t.applications)
+      .set({ fieldsCorrected: sql`${t.applications.fieldsCorrected} + 1` })
+      .where(eq(t.applications.id, applicationId))
+      .run();
+  }
+  return row.id;
+}
+
+export function countCorrections(db: Db, signature: string): number {
+  const [r] = db
+    .select({ n: count() })
+    .from(t.corrections)
+    .where(eq(t.corrections.signature, signature))
+    .all();
+  return r?.n ?? 0;
+}
+
+export function listCorrections(db: Db, limit = 100) {
+  return db
+    .select()
+    .from(t.corrections)
+    .orderBy(sql`${t.corrections.id} desc`)
+    .limit(limit)
+    .all();
+}

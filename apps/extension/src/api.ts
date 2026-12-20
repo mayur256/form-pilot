@@ -4,10 +4,17 @@ import {
   ProfileSchema,
   SettingsSchema,
   MapResponseSchema,
+  WriteResponseSchema,
+  CorrectionResponseSchema,
   type Answer,
   type AnswerInput,
   type MapRequest,
   type MapResponse,
+  type WriteRequest,
+  type WriteResponse,
+  type CorrectionRequest,
+  type CorrectionResponse,
+  type Suggestion,
   type Profile,
   type ProfileContent,
   type Settings,
@@ -74,6 +81,11 @@ export interface Api {
   updateAnswer(id: string, a: AnswerInput): Promise<Answer>;
   deleteAnswer(id: string): Promise<void>;
   map(req: MapRequest): Promise<MapResponse>;
+  /** Regenerate one free-text answer (M5-05). */
+  write(req: WriteRequest): Promise<WriteResponse>;
+  /** Report an owner edit; may return a suggestion to accept (M5-01/03). */
+  correct(req: CorrectionRequest): Promise<CorrectionResponse>;
+  acceptSuggestion(s: Suggestion): Promise<Answer>;
   /** Resume bytes for file inputs, base64 so they can cross extension messaging. */
   getResume(): Promise<{ base64: string; name: string; mime: string } | null>;
 }
@@ -129,6 +141,9 @@ export function createApi(opts: { baseUrl: string; token: string; fetchFn?: type
       await call(`/answers/${id}`, { method: "DELETE" });
     },
     map: (req) => json(MapResponseSchema, "/map", send("POST", req)),
+    write: (req) => json(WriteResponseSchema, "/write", send("POST", req)),
+    correct: (req) => json(CorrectionResponseSchema, "/corrections", send("POST", req)),
+    acceptSuggestion: (s) => json(AnswerSchema, "/suggestions/accept", send("POST", s)),
     async getResume() {
       const res = await call("/profile/resume", {}, true);
       if (!res) return null;

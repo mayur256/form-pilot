@@ -9,7 +9,9 @@ import type { LlmClient } from "./llm/client";
 import { answersRoutes } from "./routes/answers";
 import { mapRoutes } from "./routes/map";
 import { MAX_RESUME_BYTES, profileRoutes } from "./routes/profile";
+import { learningRoutes } from "./routes/learning";
 import { settingsRoutes } from "./routes/settings";
+import { writeRoutes } from "./routes/write";
 import { tokensMatch } from "./token";
 
 export interface Deps {
@@ -97,6 +99,8 @@ export async function buildApp({
   answersRoutes(app, deps);
   profileRoutes(app, deps);
   mapRoutes(app, deps);
+  writeRoutes(app, deps);
+  learningRoutes(app, deps);
 
   return app;
 }

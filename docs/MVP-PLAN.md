@@ -6,12 +6,12 @@ Everything left, as line items. **Agent** = I do it without asking. **Owner** = 
 
 | ID | Item | Who | Status | Notes |
 |---|---|---|---|---|
-| P-01 | Merge `m5-writing` into `main` locally (never push) | Agent | todo | DEF-01 |
-| P-02 | M5-05 `/write` route + "Regenerate" button in the panel | Agent | todo | |
-| P-03 | M5-01 corrections log (`/corrections`) + panel edit → correction | Agent | todo | |
-| P-04 | M5-03 answer-bank suggestions + alias add (owner confirms in UI) | Agent | todo | DEF-02 |
-| P-05 | Corrections fix the mapping cache (corrected answers auto-apply) | Agent | todo | SPEC §12 step 4 |
-| P-06 | M5-06 token-reduction test (stub) | Agent | todo | |
+| P-01 | Merge `m5-writing` into `main` locally (never push) | Agent | done | DEF-01 |
+| P-02 | M5-05 `/write` route + "Regenerate" button in the panel | Agent | done | |
+| P-03 | M5-01 corrections log (`/corrections`) + panel edit → correction | Agent | done | |
+| P-04 | M5-03 answer-bank suggestions + alias add (owner confirms in UI) | Agent | done | DEF-02 |
+| P-05 | Corrections fix the mapping cache (corrected answers auto-apply) | Agent | done | SPEC §12 step 4 |
+| P-06 | M5-06 token-reduction test (stub) | Agent | done | |
 | P-07 | Live Groq check: writing sample + second-run token measurement | Agent | todo | DEF-03, hard token budget |
 | P-08 | B-05 tune token-cap defaults from measured runs | Agent | todo | DEF-04 |
 | P-09 | B-03: two plain-HTML real fixtures (public pages saved with Playwright) | Agent | todo | DEF-05, DEF-06 |

@@ -93,6 +93,10 @@ describe("mapping cache (M5-02)", () => {
     const second = await post(SITE, [{ ...q, id: "s2.f0_1" }]);
     expect(llm.calls).toBe(1);
     expect(second.tokensIn + second.tokensOut).toBe(0);
+    // M5-06 gate (SPEC §16): the second run uses at least 50% fewer tokens.
+    expect(second.tokensIn + second.tokensOut).toBeLessThanOrEqual(
+      (first.tokensIn + first.tokensOut) / 2,
+    );
     expect(second.decisions[0]).toMatchObject({
       value: "30 days",
       source: "cache",

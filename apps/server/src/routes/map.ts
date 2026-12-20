@@ -11,15 +11,7 @@ import {
 import { dbMappingCache } from "../cache/mapping-cache";
 import { buildFillPlan } from "../map/pipeline";
 import type { Deps } from "../app";
-import { parseBody } from "./util";
-
-function domainOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "unknown";
-  }
-}
+import { domainOf, parseBody } from "./util";
 
 export function mapRoutes(app: FastifyInstance, { db, llm, config }: Deps): void {
   app.post("/map", async (req, reply) => {
