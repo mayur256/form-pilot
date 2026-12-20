@@ -411,3 +411,19 @@ describe("label refinement for real-world patterns", () => {
     expect(scan().map((x) => x.label)).toEqual(["Gender", "Browse jobs"]);
   });
 });
+
+describe("site chrome is not part of the application", () => {
+  it("drops a language switcher in the page header/nav but keeps a real language question", () => {
+    const f = scan(`
+      <div class="responsiveTopNav"><button role="combobox" title="Language" aria-label="English UK (English UK)"></button></div>
+      <ul role="list"><li role="listitem"><a href="#" role="combobox" title="Language" aria-label="English UK (English UK)"></a></li></ul>
+      <header><select name="lang"><option>EN</option><option>FR</option></select></header>
+      <form><label for="l">Preferred language</label><select id="l" name="language"><option>English</option><option>Hindi</option></select>
+      <label>First name <input></label></form>
+      <div class="language-select"><label for="l2">Language you speak at work</label><select id="l2" name="language"><option>English</option></select></div>`);
+    expect(f.map((x) => x.label)).toEqual(["Preferred language", "First name", "Language you speak at work"]);
+  });
+  it("an unrelated control in a header is still found (needs the language signal too)", () => {
+    expect(scan(`<header><label>Search <input type="search"></label></header>`)).toHaveLength(1);
+  });
+});
