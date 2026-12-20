@@ -19,14 +19,18 @@ export interface Row {
 export function classify(field: FieldRecord, decision: FillDecision, threshold: number): Row {
   const base = { field, decision };
   if (decision.value === null) {
-    if (decision.source === "generated" && decision.note === "needs_writing") {
+    if (decision.source === "generated" && (decision.note ?? "").startsWith("needs_writing")) {
       return { ...base, state: "writing", color: "amber" };
     }
     return field.required
       ? { ...base, state: "missing", color: "red" }
       : { ...base, state: "none", color: undefined };
   }
-  const needsReview = decision.sensitive === true || decision.confidence < threshold;
+  // Drafted text is always reviewed, whatever the threshold (SPEC §7.5).
+  const needsReview =
+    decision.sensitive === true ||
+    decision.source === "generated" ||
+    decision.confidence < threshold;
   return needsReview
     ? { ...base, state: "confirm", color: "amber" }
     : { ...base, state: "auto", color: "green" };

@@ -25,7 +25,10 @@ const nullDecision = (f: FieldRecord, d: RawDecision, note: string): FillDecisio
   fieldId: f.id,
   value: null,
   confidence: 0,
-  source: d.source === "generated" && d.note === "needs_writing" ? "generated" : "unknown",
+  source:
+    d.source === "generated" && (d.note ?? "").startsWith("needs_writing")
+      ? "generated"
+      : "unknown",
   note,
 });
 

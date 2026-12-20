@@ -47,7 +47,13 @@ const fromBank = (key: string, value: string, confidence = 0.9) => ({
 
 /** Sets an answer's value, creating the key if the seed does not have it. */
 function setAnswer(db: Db, key: string, value: string) {
-  const input = { key, question: key.replace(/_/g, " "), aliases: [], value, kind: "fact" as const };
+  const input = {
+    key,
+    question: key.replace(/_/g, " "),
+    aliases: [],
+    value,
+    kind: "fact" as const,
+  };
   const existing = listAnswers(db).find((a) => a.key === key);
   return existing ? updateAnswer(db, existing.id, input)! : createAnswer(db, input);
 }
@@ -119,7 +125,10 @@ describe("mapping cache (M5-02)", () => {
     await post(SITE, [q]);
 
     setAnswer(db, answer.key, "15 days");
-    expect((await post(SITE, [q])).decisions[0]).toMatchObject({ value: "15 days", source: "cache" });
+    expect((await post(SITE, [q])).decisions[0]).toMatchObject({
+      value: "15 days",
+      source: "cache",
+    });
     expect(llm.calls).toBe(1);
 
     setAnswer(db, answer.key, "");
@@ -128,13 +137,17 @@ describe("mapping cache (M5-02)", () => {
   });
 
   it("never caches generated text or rewritten answers", async () => {
-    const llm = bankLlm((id) =>
-      id === "g"
-        ? { value: "I love this role because…", confidence: 0.9, source: "generated" }
-        : fromBank("notice_period", "Yes"), // model rewrote "30 days" into "Yes"
+    const llm = bankLlm(
+      (id) =>
+        id === "g"
+          ? { value: "I love this role because…", confidence: 0.9, source: "generated" }
+          : fromBank("notice_period", "Yes"), // model rewrote "30 days" into "Yes"
     );
     const { post, db } = await setup(llm);
-    await post(SITE, [field("g", "Why us?", { type: "textarea" }), field("r", "Can you join soon?")]);
+    await post(SITE, [
+      field("g", "Why us?", { type: "textarea" }),
+      field("r", "Can you join soon?"),
+    ]);
     expect(cacheRows(db)).toEqual([]);
   });
 
@@ -156,7 +169,11 @@ describe("mapping cache (M5-02)", () => {
     const sensitive = field("a", "What is your notice period?");
     const plain = field("b", "Preferred work mode");
     await post(SITE, [sensitive, plain]);
-    expect(cacheRows(db).map((r) => `${r.domain}|${r.signature}`).sort()).toEqual(
+    expect(
+      cacheRows(db)
+        .map((r) => `${r.domain}|${r.signature}`)
+        .sort(),
+    ).toEqual(
       [
         `careers.acme.test|${sensitive.signature}`,
         `careers.acme.test|${plain.signature}`,

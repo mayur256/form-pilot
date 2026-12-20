@@ -19,6 +19,23 @@ const dec = (o: Partial<FillDecision> = {}): FillDecision => ({
   ...o,
 });
 
+describe("classify: written answers", () => {
+  it("drafted text is always amber, even above the threshold", () => {
+    const drafted = dec({ source: "generated", confidence: 0.95, value: "I built X." });
+    expect(classify(field({ type: "textarea" }), drafted, 0.5)).toMatchObject({
+      state: "confirm",
+      color: "amber",
+    });
+  });
+  it("an unwritten essay stays 'writing' whatever reason follows needs_writing", () => {
+    const d = dec({ source: "generated", value: null, note: "needs_writing: token cap reached" });
+    expect(classify(field({ type: "textarea" }), d, 0.7)).toMatchObject({
+      state: "writing",
+      color: "amber",
+    });
+  });
+});
+
 describe("classify", () => {
   it("green only when confident and not sensitive", () => {
     expect(classify(field(), dec(), 0.7)).toMatchObject({ state: "auto", color: "green" });

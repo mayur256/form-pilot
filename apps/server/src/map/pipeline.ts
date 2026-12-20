@@ -7,12 +7,14 @@ import {
   type Settings,
 } from "@job-autofill/shared";
 import { cacheableMapping, resolveCached, type MappingCache } from "../cache/mapping-cache";
+import { CapExceededError } from "../errors";
 import type { LlmClient } from "../llm/client";
 import { MAP_SYSTEM } from "../llm/prompts";
 import { SUBMIT_FILL_PLAN_TOOL } from "../llm/tools";
 import { consentDecision } from "./consent";
 import { eeoDecision } from "./eeo";
 import { ruleDecision } from "./rules";
+import { MAX_WRITTEN_PER_REQUEST, WRITABLE_TYPES, needsWriting, writeAnswers } from "./writing";
 import { validateDecision, type RawDecision } from "./validate";
 
 export const CHUNK_SIZE = 40;
@@ -43,6 +45,7 @@ export interface PipelineResult {
     eeo: number;
     cache: number;
     llm: number;
+    written: number;
     skippedFilled: number;
   };
 }
@@ -103,7 +106,15 @@ const chunk = <T>(xs: T[], n: number): T[][] =>
 export async function buildFillPlan(input: PipelineInput): Promise<PipelineResult> {
   const { fields, profile, answers, settings, job, llm, applicationId } = input;
   const raw = new Map<string, RawDecision>();
-  const stats = { total: fields.length, rule: 0, eeo: 0, cache: 0, llm: 0, skippedFilled: 0 };
+  const stats = {
+    total: fields.length,
+    rule: 0,
+    eeo: 0,
+    cache: 0,
+    llm: 0,
+    written: 0,
+    skippedFilled: 0,
+  };
   const fromCache = new Set<string>();
   const pending: FieldRecord[] = [];
   const attempted: FieldRecord[] = [];
@@ -180,6 +191,38 @@ export async function buildFillPlan(input: PipelineInput): Promise<PipelineResul
       const ids = new Set(part.map((f) => f.id));
       for (const d of res.data.decisions) if (ids.has(d.fieldId)) raw.set(d.fieldId, d);
       stats.llm += part.length;
+    }
+  }
+
+  // Writing pass (SPEC §7.5): essay-style questions the mapping call deferred. Failures here
+  // (cap, provider error) must not discard the fields already resolved, so they only leave the
+  // questions as "needs writing".
+  const toWrite = pending
+    .filter((f) => WRITABLE_TYPES.has(f.type) && needsWriting(raw.get(f.id)))
+    .slice(0, MAX_WRITTEN_PER_REQUEST);
+  if (toWrite.length > 0) {
+    try {
+      const w = await writeAnswers({
+        fields: toWrite,
+        job,
+        profile,
+        answers,
+        settings,
+        llm,
+        applicationId,
+      });
+      llmCalls++;
+      tokensIn += w.tokensIn;
+      tokensOut += w.tokensOut;
+      for (const [id, d] of w.decisions) {
+        raw.set(id, d);
+        if (d.value !== null) stats.written++;
+      }
+    } catch (e) {
+      if (e instanceof CapExceededError) {
+        for (const f of toWrite)
+          raw.set(f.id, { ...raw.get(f.id)!, note: "needs_writing: token cap reached" });
+      } else throw e;
     }
   }
 

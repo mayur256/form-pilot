@@ -22,3 +22,11 @@ export const SUBMIT_FILL_PLAN_TOOL = {
   description: "Submit one fill decision per form field.",
   schema: z.object({ decisions: z.array(LlmDecisionSchema) }),
 };
+
+export const SUBMIT_ANSWERS_TOOL = {
+  name: "submit_answers",
+  description: "Submit one written answer per question id.",
+  schema: z.object({
+    answers: z.array(z.object({ fieldId: z.string(), text: z.string() })),
+  }),
+};
