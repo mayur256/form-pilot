@@ -9,7 +9,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 |---|---|---|---|
 | M0 Scaffold | `m0-scaffold` | 8/8 | [M0](audit/M0.md) |
 | M1 Profile + answer bank | `m1-profile` | 9/10 (M1-10 close pending) | [M1](audit/M1.md) |
-| M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
+| M2 Extraction | `m2-extraction` | 14/14 (open items: 3 real ATS pages from owner) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 7/8 (M4-08 awaiting real fixtures) | [M4](audit/M4.md) |
 | M5 Learning + writing | `m5-learning` | 7/7 (live token figure pending key) | [M5](audit/M5.md) |
@@ -21,7 +21,7 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 |---|---|---|---|
 | B-01 | `GROQ_API_KEY` in `apps/server/.env` (D-029). **Supplied 2026-11-15**; resume in gitignored `assets/` | M1-04 live check, M3 eval | done (key present; live call not yet run) |
 | B-02 | Real resume PDF in gitignored `assets/` | M1-04 live check | done (2 PDFs present) |
-| B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | **in progress** (8 of 10–15 ingested, 0 reviewed; need Workday, Naukri, LinkedIn, plain HTML) |
+| B-03 | 10–15 saved forms (list in REQUIREMENTS §6) | M2-12 | **mostly done** (11 reviewed; still need real Workday, Naukri, LinkedIn Easy Apply pages) |
 | B-04 | Answers for seeded keys | M3 manual runs | todo |
 | B-05 | Token cap default values (tune after first measured runs) | M3-05 | todo |
 
@@ -73,7 +73,7 @@ Goal: extractor ≥95% label accuracy on the mixed fixture set, all signals capt
 | M2-09 | Element registry (`Map<fieldId, WeakRef<Element>>`); no selectors/HTML leave the content script | §6.4 | R4 | done | `extract/registry.ts`: WeakRef map with group members; ids `f<frameId>_<n>`; scan is read-only (test) |
 | M2-10 | JD scraper (adapter → headings → largest block; ~6k chars; company/role) | §6.5 | | done | `jd/scrape.ts`: JSON-LD JobPosting → JD heading → largest block; ~6k cap; company/role from og/JSON-LD/title with heading tie-break; `scrape.test.ts`; fixtures assert title/company/description |
 | M2-11 | Panel: Scan / Re-scan, field list | §11 | F10 | done | `ScanTab.tsx`: Scan/Re-scan, job summary, counts, warnings, field list; works without a server. E2E check of the rendered tab |
-| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | doing | **Tooling done** (`pnpm fixtures:intake` / `fixtures:status`, `scripts/fixtures/{scrub,intake,status}.ts`, `docs/FIXTURES.md`, PII guard test, `reviewed` gating). **8 real pages ingested 2026-11-15** into gitignored `tests/fixtures/private/` (Greenhouse, JazzHR, Keka, SmartRecruiters, Google Form, 3 custom careers): drafts awaiting **human review**. Still missing categories: Workday, Naukri, LinkedIn, 2 plain HTML; real set not yet 10 |
+| M2-12 | **Fixture intake (blocked on B-03):** scrub script, per-fixture `expected.json`, README listing each fixture's category | §15 | R5, D-004 | done | 11 reviewed real fixtures in 23 total (≥10); extraction label and full-field accuracy 100% on 240 fields (`tests/e2e/extract.spec.ts`). Workday, Naukri and LinkedIn Easy Apply real pages are still missing (owner-supplied, DEF-07); synthetic Workday-style fixtures cover the flow |
 | M2-13 | Fixture harness: happy-dom unit tests per helper + accuracy report across mixed set (≥95%) | §15 | | done | `pnpm test:e2e`: real Chromium, real extractor in every frame: **71/71 labels (100%), 71/71 full fields, 0 extras** over 10 synthetic fixtures; scorer unit-tested (`tests/lib/score.test.ts`). Gate is on synthetic data, see audit |
 | M2-14 | Read closed shadow roots where possible; flag unreadable shadow hosts and unreachable frames as "manual" | §18 | | done | Closed shadow roots read via `chrome.dom.openOrClosedShadowRoot` in the extension and flagged (count + warning) when unreadable; unreachable frames and no-permission cases produce warnings/errors (`aggregate`, `classifyInjectionError` tests; E2E `closed-shadow`) |
 

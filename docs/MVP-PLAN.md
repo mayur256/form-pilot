@@ -21,8 +21,8 @@ Everything left, as line items. **Agent** = I do it without asking. **Owner** = 
 | P-13 | M6-01 web UI served by the server: settings + answer bank | Agent | done | DEF-09 |
 | P-14 | M6-02 application log with token/cost stats (`/applications`) | Agent | done | |
 | P-15 | M7-01 Playwright batch runner, stops before submit, test proves it | Agent | done | DEF-10 |
-| P-16 | Close-outs: M1-10, M2-12, M3-13, M4-08, M5, M6, M7 (audit files, TASKS, gates) | Agent | todo | |
-| P-17 | Final: lint, typecheck, unit, E2E, merge to `main` locally, README/run guide | Agent | todo | |
+| P-16 | Close-outs: M1-10, M2-12, M3-13, M4-08, M5, M6, M7 (audit files, TASKS, gates) | Agent | partly done | M2, M5, M6, M7 closed; M1, M3, M4 stay open only for the live-API measurement (P-07/P-19) and real Workday/Naukri/LinkedIn pages (P-10) |
+| P-17 | Final: lint, typecheck, unit, E2E, merge to `main` locally, README/run guide | Agent | done | |
 | P-19 | New `GROQ_API_KEY` in `apps/server/.env` (the current key is rejected as expired) | **Owner** | blocked | then run `pnpm eval:live` and `pnpm eval`; tell me and I finish P-07, P-08 and the live part of P-12 |
 | P-18 | Push `main` to `origin`, delete merged branches | **Owner** | blocked | the agent never pushes |
 
