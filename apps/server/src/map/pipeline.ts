@@ -9,6 +9,7 @@ import {
 import type { LlmClient } from "../llm/client";
 import { MAP_SYSTEM } from "../llm/prompts";
 import { SUBMIT_FILL_PLAN_TOOL } from "../llm/tools";
+import { consentDecision } from "./consent";
 import { eeoDecision } from "./eeo";
 import { ruleDecision } from "./rules";
 import { validateDecision, type RawDecision } from "./validate";
@@ -106,6 +107,12 @@ export async function buildFillPlan(input: PipelineInput): Promise<PipelineResul
     if (eeo) {
       raw.set(f.id, eeo);
       stats.eeo++;
+      continue;
+    }
+    const consent = consentDecision(f);
+    if (consent) {
+      raw.set(f.id, consent);
+      stats.rule++;
       continue;
     }
     const rule = ruleDecision(f, profile);
