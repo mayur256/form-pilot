@@ -19,7 +19,8 @@
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck && tsc --noEmit -p tsconfig.json",
     "fixtures:intake": "tsx scripts/fixtures/intake.ts",
-    "fixtures:status": "tsx scripts/fixtures/status.ts"
+    "fixtures:status": "tsx scripts/fixtures/status.ts",
+    "eval:live": "pnpm --filter @job-autofill/server eval:live"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
