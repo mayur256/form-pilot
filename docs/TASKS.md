@@ -12,9 +12,9 @@ Milestones are strictly ordered; do not start one until the previous milestone's
 | M2 Extraction | `m2-extraction` | 13/14 (M2-12 awaiting real fixtures) | [M2](audit/M2.md) |
 | M3 Mapping + fill (MVP) | `m3-mapping-fill` | 12/13 (M3-13 awaiting live eval + real fixtures) | [M3](audit/M3.md) |
 | M4 Hard widgets + multi-step | `m4-widgets-steps` | 7/8 (M4-08 awaiting real fixtures) | [M4](audit/M4.md) |
-| M5 Learning + writing | `m5-learning` | 0/7 | [M5](audit/M5.md) |
-| M6 Dashboard | `m6-dashboard` | 0/3 | [M6](audit/M6.md) |
-| M7 Batch (optional) | `m7-batch` | 0/2 | [M7](audit/M7.md) |
+| M5 Learning + writing | `m5-learning` | 7/7 (live token figure pending key) | [M5](audit/M5.md) |
+| M6 Dashboard | `m6-dashboard` | 3/3 | [M6](audit/M6.md) |
+| M7 Batch (optional) | `m7-batch` | 2/2 | [M7](audit/M7.md) |
 
 ## Owner-blocked inputs
 | ID | Input | Blocks | Status |
@@ -121,20 +121,20 @@ Goal: second run on same site ≥50% fewer tokens; corrected answers auto-apply.
 | M5-04 | Writing pass: writing model, JD + top-3 experiences + templates, `maxFreeTextWords` | §7.5 | R2 | done | `map/writing.ts` + `SUBMIT_ANSWERS_TOOL` + `WRITE_SYSTEM`; wired into `buildFillPlan` after the mapping call: essay fields the mapper deferred (`needs_writing`) go to the writing model in one batched call (≤5/request) with the JD (≤6k chars), the 3 most job-relevant experiences, template answers and the word limit (stated in the question or `maxFreeTextWords`, whichever is smaller). Output is trimmed at a sentence to the limit, figures not present in the facts are flagged in the note, drafts are `source: generated`, confidence 0.6 and always amber in the panel (D-041). A cap/provider failure leaves the question "needs writing" without losing the rest of the plan. 14 tests, 6 mutations each fail a test. **Prompt not yet evaluated live** (`pnpm eval` covers mapping only; owner OK needed for a live writing sample) |
 | M5-05 | `/write` regenerate + panel button | §13 | | done | `POST /write` (writing model, same caps) + panel "Write"/"Regenerate" on free-text rows: draft goes to the page, stays amber. E2E + route tests |
 | M5-06 | Token-reduction test: second run ≥50% fewer tokens | §16 | | done | Stub gate: second run of the same form uses 0 tokens (assert ≤50% of the first) in `cache/mapping-cache.test.ts`. Live measurement: P-07 |
-| M5-07 | Close M5; `audit/M5.md`; merge | | | todo | |
+| M5-07 | Close M5; `audit/M5.md`; merge | | | done | `audit/M5.md` filled; live token figure pending a valid key |
 
 ## M6 — Dashboard
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
 | M6-01 | Server-served web UI: settings + answer bank | §16 | F14 | done | `/dashboard` (static shell, `web/dashboard.html|js`, strict CSP, no framework) behind the same token (entered once, kept in `sessionStorage`): Settings and Answer bank editing (add/edit/delete, aliases), Corrections list. Data is only written as text (browser test with hostile values). `routes/dashboard.ts`, `dashboard.test.ts` + `tests/e2e/dashboard.spec.ts` (DEF-09) |
 | M6-02 | Application log with token/cost stats (`/applications`) | §13 | F14 | done | `GET /applications` (per-application filled/corrected/tokens) and `GET /stats` (today vs cap, 14 days, by purpose/model, cache entries/hits, corrections); cost estimate only if `TOKEN_PRICE_IN_PER_M/OUT_PER_M` are set (DEF-11); shown on the Overview tab |
-| M6-03 | Close M6; `audit/M6.md`; merge | | | todo | |
+| M6-03 | Close M6; `audit/M6.md`; merge | | | done | `audit/M6.md` filled |
 
 ## M7 — Batch (optional)
 | ID | Task | Spec | Req | Status | Evidence |
 |---|---|---|---|---|---|
 | M7-01 | Playwright batch runner; stops before submit; test proves it | §16 | R1 | done | `pnpm batch <urls.txt|url…> [--headless]` (`scripts/batch/`): per URL it drives the real panel (scan → Map & fill), reports counts and tokens only, leaves pages open for the owner, pauses on CAPTCHA/login/sign-up, and refuses to run if `autoAdvanceSteps` is on. `tests/e2e/batch.spec.ts` (DEF-10) |
-| M7-02 | Close M7; `audit/M7.md` | | | todo | |
+| M7-02 | Close M7; `audit/M7.md` | | | done | `audit/M7.md` filled |
 
 ---
 
