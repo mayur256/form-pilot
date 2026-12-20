@@ -24,6 +24,12 @@ describe("eval scoring (no API)", () => {
     expect(
       matches({ needsWriting: true }, d(null, { source: "generated", note: "needs_writing" })),
     ).toBe(true);
+    expect(
+      matches(
+        { needsWriting: true },
+        d(null, { source: "generated", note: "needs_writing: open-ended" }),
+      ),
+    ).toBe(true);
     expect(matches({ needsWriting: true }, d("An essay"))).toBe(false);
     expect(matches("x", undefined)).toBe(false);
   });

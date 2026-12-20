@@ -24,7 +24,9 @@ export function matches(expect: Expectation, d: FillDecision | undefined): boole
   if (expect === null) return d.value === null;
   if (typeof expect === "object" && !Array.isArray(expect)) {
     if ("needsWriting" in expect) {
-      return d.value === null && d.source === "generated" && d.note === "needs_writing";
+      return (
+        d.value === null && d.source === "generated" && (d.note ?? "").startsWith("needs_writing")
+      );
     }
     return typeof d.value === "string" && normalize(d.value).includes(normalize(expect.includes));
   }

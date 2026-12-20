@@ -100,6 +100,10 @@ const run = (prefix: string) =>
   });
 const first = await run("r1");
 const second = await run("r2");
+for (const [i, d] of second.decisions.entries())
+  console.log(
+    `  ${d.source.padEnd(11)} ${String(d.sourceRef ?? "-").padEnd(24)} ${fields[i]!.label}`,
+  );
 const t1 = first.tokensIn + first.tokensOut;
 const t2 = second.tokensIn + second.tokensOut;
 console.log(
